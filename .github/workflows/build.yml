@@ -51,6 +51,8 @@ jobs:
         run: npm test
       - name: Build renderer
         run: npm run build
+      - name: Check update dialog rendering
+        run: node scripts/check-update-ui.mjs
       - name: Prepare Android tools
         run: node scripts/fetch-tools.mjs ${{ matrix.platform }}
       - name: Prepare iOS tools
