@@ -44,14 +44,14 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
-      - name: Test and build
-        run: |
-          npm test
-          npm run build
-      - name: Prepare Android and iOS tools
-        run: |
-          node scripts/fetch-tools.mjs ${{ matrix.platform }}
-          node scripts/fetch-ios.mjs ${{ matrix.platform }}
+      - name: Run tests
+        run: npm test
+      - name: Build renderer
+        run: npm run build
+      - name: Prepare Android tools
+        run: node scripts/fetch-tools.mjs ${{ matrix.platform }}
+      - name: Prepare iOS tools
+        run: node scripts/fetch-ios.mjs ${{ matrix.platform }}
       - name: Run native iOS tool
         run: node scripts/check-ios-tool.mjs
       - name: Package application

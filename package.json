@@ -1,6 +1,6 @@
 {
   "name": "motudroid",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Android 与 iOS 设备安装包工作台",
   "private": true,
   "type": "module",
@@ -45,5 +45,9 @@
     "react-dom": "^19.0.0",
     "typescript": "^5.9.0",
     "vite": "^7.2.0"
+  },
+  "overrides": {
+    "wrappy": "1.0.2",
+    "has-property-descriptors": "1.0.2"
   }
 }

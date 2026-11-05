@@ -4,7 +4,7 @@ Windows 与 macOS 桌面工具，用来导出安卓手机、安卓模拟器上�
 
 ## Windows 使用
 
-1. 完整解压 `MotuDroid-1.2.0-Windows-x64.zip`。
+1. 完整解压 `MotuDroid-1.2.1-Windows-x64.zip`。
 2. 双击解压目录中的 `MotuDroid.exe`。请保留同目录其他文件，不要只复制 EXE。
 3. 手机开启开发者选项和 USB 调试，连接电脑，在手机上允许调试；模拟器先启动。
 4. 在顶部左侧选择目标设备。多台设备同时连接时请核对设备名称与序列号。右侧“打开安装包”支持 APK / XAPK / IPA。
@@ -57,7 +57,7 @@ Google Play 来源依据系统安装来源识别；经 ADB 重装或来源缺失
 
 普通未越狱 iOS 设备不能像安卓一样直接导出可重新安装的 IPA。本工具选中 iOS 设备时隐藏导出选项、导出目录及导出按钮，后端也拒绝 iOS 导出请求。需要安装包时请使用开发者提供的原始 IPA。当前没有 iOS 模拟器管理、App Store 下载、解密或应用数据备份功能。
 
-1.2.0 已完成 IPA/协议模拟测试和本机 go-ios 只读检测，当前没有连接的 iOS 真机，尚未完成真实 iPhone / iPad 安装验收。
+1.2.1 已完成 IPA/协议模拟测试和本机 go-ios 只读检测，当前没有连接的 iOS 真机，尚未完成真实 iPhone / iPad 安装验收。
 
 ## 清理数据
 
@@ -103,7 +103,7 @@ npm run package:mac:x64
 
 自动化检查覆盖路径安全、混包/版本校验、多 ABI 选择、最低系统版本、OBB 目标约束和压缩读写；真实设备验证结果见 `docs/device-verification.json`。OBB 的实际大文件复制与 Android 高版本权限差异仍需要目标设备验收。
 
-1.2.0 的 43 项测试另覆盖 IPA XML/二进制清单、iOS 设备绑定、签名/系统/设备类型预检、安装版本回读，以及清理范围与目录链接保护。`node scripts/check-ios-tool.mjs` 检查本平台内置 iOS CLI；`node scripts/verify-release.mjs --complete` 验证完整发行包。
+1.2.1 的 43 项测试另覆盖 IPA XML/二进制清单、iOS 设备绑定、签名/系统/设备类型预检、安装版本回读，以及清理范围与目录链接保护。`node scripts/check-ios-tool.mjs` 检查本平台内置 iOS CLI；`node scripts/verify-release.mjs --complete` 验证完整发行包。
 
 ## GitHub 构建
 
@@ -121,7 +121,7 @@ ADB 来自 Google 官方 Android platform-tools，相关 NOTICE 随包保留。g
 
 打包暂存目录为项目内 `.build/`，运行时和构建依赖缓存位于 `.cache/`，发行文件在 `release/`；当前项目及其构建产物均位于 E 盘。
 
-## 1.2.0 iOS、清理与构建
+## 1.2.1 iOS、清理与构建
 
 - 加入 iPhone / iPad 设备识别、应用列表、包体信息及 IPA 预览与安装；iOS 隐藏全部导出入口。
 - 设置中增加可选择范围、显示统计并确认的本机数据清理。
