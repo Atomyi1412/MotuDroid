@@ -14,7 +14,7 @@ const temporary = path.join(root, '.build', 'verify'); await fs.mkdir(temporary,
 for (const file of files) {
   const zip = new AdmZip(path.join(release, file));
   if (file.includes('source')) {
-    for (const name of ['src/main.tsx', 'src/CleanupDialog.tsx', 'electron/ios.cjs', 'electron/ipa.cjs', '.github/workflows/build.yml', 'tests/cleanup.test.cjs', 'tests/ios.test.cjs']) assert.ok(zip.getEntry('MotuDroid/' + name), name);
+    for (const name of ['src/main.tsx', 'src/CleanupDialog.tsx', 'electron/ios.cjs', 'electron/ipa.cjs', 'electron/updater.cjs', 'src/UpdateDialog.tsx', 'CHANGELOG.md', '.github/workflows/build.yml', 'tests/cleanup.test.cjs', 'tests/ios.test.cjs']) assert.ok(zip.getEntry('MotuDroid/' + name), name);
     continue;
   }
   const mac = file.includes('macOS'), entries = zip.getEntries();
@@ -24,12 +24,13 @@ for (const file of files) {
   try {
     const read = name => extractFile(asar, path.normalize(name));
     assert.equal(JSON.parse(read('package.json')).version, version);
-    for (const name of ['electron/ios.cjs', 'electron/ipa.cjs', 'assets/themes.json']) assert.ok(read(name).length, name);
+    for (const name of ['electron/ios.cjs', 'electron/ipa.cjs', 'electron/updater.cjs', 'assets/themes.json']) assert.ok(read(name).length, name);
+    assert.ok(read('electron/updater.cjs').toString().includes('Atomyi1412/MotuDroid-releases'));
     const html = read('dist/index.html').toString();
     const assets = [...html.matchAll(/(?:src|href)="\.\/([^\"]+)"/g)].map(match => 'dist/' + match[1]);
     for (const name of assets) assert.ok(read(name).length, name);
     const bundle = read(assets.find(name => name.endsWith('.js'))).toString();
-    for (const text of ['清理数据', '确认清理', 'IPA', 'Bundle ID', 'summary-directory-button', '请切换到 iPhone / iPad']) assert.ok(bundle.includes(text), text);
+    for (const text of ['清理数据', '确认清理', 'IPA', 'Bundle ID', 'summary-directory-button', '请切换到 iPhone / iPad', '启动时检查更新', '跳过此版本', 'update-download']) assert.ok(bundle.includes(text), text);
     assert.deepEqual(JSON.parse(read('assets/themes.json')), JSON.parse(await fs.readFile('assets/themes.json', 'utf8')));
   } finally { await fs.rm(asar); }
   const ios = zip.getEntry(resource + `vendor/${mac ? 'darwin/go-ios/ios' : 'win32/go-ios/ios.exe'}`);
@@ -51,7 +52,16 @@ for (const file of files) {
 }
 if (complete) {
   const lines = (await fs.readFile(path.join(release, prefix + 'SHA256SUMS.txt'), 'utf8')).trim().split('\n');
-  assert.equal(lines.length, 4);
+  assert.equal(lines.length, 7);
   for (const line of lines) { const [hash, file] = line.split('  '); assert.equal(crypto.createHash('sha256').update(await fs.readFile(path.join(release, file))).digest('hex'), hash, file); }
   console.log('Verified complete release checksums');
+  const { createRequire } = await import('node:module');
+  const { validateManifest } = createRequire(import.meta.url)('../electron/updater.cjs');
+  const manifest = JSON.parse(await fs.readFile(path.join(release, 'latest.json'), 'utf8'));
+  assert.equal(manifest.version, version);
+  for (const [platform, arch] of [['win32','x64'],['darwin','arm64'],['darwin','x64']]) {
+    const {asset} = validateManifest(manifest, platform, arch);
+    const data = await fs.readFile(path.join(release, asset.fileName));
+    assert.equal(data.length, asset.size); assert.equal(crypto.createHash('sha256').update(data).digest('hex'), asset.sha256);
+  }
 }

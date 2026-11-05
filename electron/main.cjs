@@ -3,8 +3,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { Service } = require('./service.cjs');
 const { migrateLegacyData } = require('./migration.cjs');
+const { Updater } = require('./updater.cjs');
 const themePalettes = require('../assets/themes.json');
-let window, service;
+let window, service, updater;
 app.setName('MotuDroid');
 const dataDir = path.join(app.getPath('appData'), 'MotuDroid');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -16,6 +17,7 @@ else {
     if (process.platform === 'win32') app.setAppUserModelId('com.motudroid.desktop');
     migrateLegacyData(app.getPath('appData'), app.getPath('userData'));
     service = new Service({ resources: app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'), dataDir: app.getPath('userData'), downloads: app.getPath('downloads'), progress: value => { if (window && !window.isDestroyed()) window.webContents.send('task-progress', value); } });
+    updater = new Updater({ currentVersion: require('../package.json').version, directory: path.join(app.getPath('downloads'), 'MotuDroid-updates'), settings: () => service.settings, saveSettings: patch => service.saveSettings(patch), isBusy: () => service.busy || service.reading > 0, installDirectory: path.dirname(app.getPath('exe')), packaged: app.isPackaged, openPath: file => shell.openPath(file), emit: value => { if (window && !window.isDestroyed()) window.webContents.send('update-state', value); } });
     register(); createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
@@ -38,7 +40,12 @@ function createWindow() {
   window.webContents.on('will-navigate', event => event.preventDefault());
   if (process.env.MOTUDROID_DEV_URL && !app.isPackaged) window.loadURL(process.env.MOTUDROID_DEV_URL);
   else window.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
-  window.on('close', event => { if (service.busy) { event.preventDefault(); dialog.showMessageBox(window, { type: 'info', message: '任务正在进行', detail: '请等待设备操作结束后再退出，以免安装或导出被中断。', buttons: ['继续等待'] }); } });
+  window.on('close', event => {
+    if (service.busy || ['downloading', 'verifying'].includes(updater.state.phase)) {
+      event.preventDefault();
+      dialog.showMessageBox(window, { type: 'info', message: '任务正在进行', detail: service.busy ? '请等待设备操作结束后再退出，以免安装或导出被中断。' : '请先在更新窗口取消下载，或等待更新完成后再退出。', buttons: ['继续等待'] });
+    }
+  });
   window.on('closed', () => { window = null; });
 }
 function handle(name, fn) {
@@ -48,11 +55,12 @@ function handle(name, fn) {
   });
 }
 function register() {
+  const guard = action => args => { if (['downloading', 'verifying', 'ready', 'handoff'].includes(updater.state.phase)) throw new Error('正在准备软件更新，请先完成或取消更新。'); return action(args); };
   handle('devices', () => service.devices());
   handle('device-info', ({ serial }) => service.deviceInfo(serial));
   handle('packages', ({ serial, includeSystem }) => service.packages(serial, includeSystem));
-  handle('details', ({ serial, packageName }) => service.details(serial, packageName));
-  handle('connect', ({ address }) => service.adb.connect(address));
+  handle('details', guard(({ serial, packageName }) => service.details(serial, packageName)));
+  handle('connect', guard(({ address }) => service.adb.connect(address)));
   handle('settings', () => service.getSettings());
   handle('save-settings', async patch => {
     const settings = await service.saveSettings(patch);
@@ -65,10 +73,17 @@ function register() {
   });
   handle('history', () => service.history);
   handle('cleanup-info', () => service.cleanupInfo());
-  handle('clear-data', options => service.clearData(options));
-  handle('export', args => service.exportApp(args));
-  handle('inspect', ({ file }) => service.inspect(file));
-  handle('install', args => service.install(args));
+  handle('clear-data', guard(options => service.clearData(options)));
+  handle('export', guard(args => service.exportApp(args)));
+  handle('inspect', guard(({ file }) => service.inspect(file)));
+  handle('install', guard(args => service.install(args)));
+  handle('update-state', () => updater.snapshot());
+  handle('update-check', ({ manual = false } = {}) => updater.check(manual === true));
+  handle('update-dismiss', ({ action } = {}) => updater.dismiss(action));
+  handle('update-cancel', () => updater.cancel());
+  handle('update-download', () => updater.download());
+  handle('update-notes', async () => { await shell.openExternal(await updater.openNotes()); });
+  handle('update-install', async () => { const result = await updater.install(); if (result.phase === 'handoff' && process.platform === 'win32') setTimeout(() => app.quit(), 350); return result; });
   handle('pick-package', async () => { const result = await dialog.showOpenDialog(window, { title: '选择安装包', properties: ['openFile'], filters: [{ name: '应用安装包', extensions: ['apk', 'xapk', 'ipa'] }] }); return result.canceled ? null : result.filePaths[0]; });
   handle('pick-directory', async () => { const result = await dialog.showOpenDialog(window, { title: '选择导出目录', defaultPath: service.settings.exportDir, properties: ['openDirectory', 'createDirectory'] }); return result.canceled ? null : result.filePaths[0]; });
   handle('pick-adb', async () => { const result = await dialog.showOpenDialog(window, { title: '选择 ADB 可执行文件', properties: ['openFile'], ...(process.platform === 'win32' ? { filters: [{ name: 'ADB', extensions: ['exe'] }] } : {}) }); return result.canceled ? null : result.filePaths[0]; });
@@ -80,4 +95,4 @@ function register() {
   });
 }
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', event => { if (service?.busy) { event.preventDefault(); window?.show(); } });
+app.on('before-quit', event => { if (service?.busy || ['downloading', 'verifying'].includes(updater?.state.phase)) { event.preventDefault(); window?.show(); } });

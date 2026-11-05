@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cable, Check, CircleHelp, FolderOpen, Info, Palette, Settings, Usb, Trash2 } from 'lucide-react';
+import { Cable, Check, CircleHelp, FolderOpen, Info, Palette, Settings, Usb, Trash2, RefreshCw } from 'lucide-react';
 import { themeOptions, type Theme } from './theme';
 
 export type SettingKind = 'directory' | 'adb' | 'connection' | 'cleanup' | 'help' | 'about';
-export function TitlebarMenus({ theme, onTheme, onSetting, locked, ios = false }: { theme: Theme; onTheme: (value: Theme) => void; onSetting: (value: SettingKind) => void; locked: boolean; ios?: boolean }) {
+export function TitlebarMenus({ theme, onTheme, onSetting, locked, ios = false, checkForUpdates, onToggleUpdates, onCheckUpdates }: { theme: Theme; onTheme: (value: Theme) => void; onSetting: (value: SettingKind) => void; locked: boolean; ios?: boolean; checkForUpdates: boolean; onToggleUpdates: () => void; onCheckUpdates: () => void }) {
   const [open, setOpen] = useState<'theme' | 'settings' | null>(null);
   const root = useRef<HTMLDivElement>(null), themeButton = useRef<HTMLButtonElement>(null), settingsButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -39,7 +39,7 @@ export function TitlebarMenus({ theme, onTheme, onSetting, locked, ios = false }
     </div>
     <div className="titlebar-menu-anchor">
       <button className={`titlebar-icon ${open === 'settings' ? 'selected' : ''}`} ref={settingsButton} title="设置" aria-label="设置" aria-haspopup="menu" aria-expanded={open === 'settings'} aria-controls={open === 'settings' ? 'settings-menu' : undefined} onClick={() => setOpen(value => value === 'settings' ? null : 'settings')} onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); event.stopPropagation(); setOpen('settings'); focusFirst(); } }}><Settings size={20} /></button>
-      {open === 'settings' && <div className="header-menu" role="menu" id="settings-menu" aria-label="设置">{settings.filter(item => !ios || item.value !== 'directory').map(item => <button key={item.value} role="menuitem" disabled={locked && !['help', 'about'].includes(item.value)} onClick={() => { setOpen(null); settingsButton.current?.focus(); onSetting(item.value); }}><item.icon size={18} /><span>{item.label}</span></button>)}</div>}
+      {open === 'settings' && <div className="header-menu" role="menu" id="settings-menu" aria-label="设置"><button role="menuitemcheckbox" aria-checked={checkForUpdates} onClick={onToggleUpdates}><span className="menu-check">{checkForUpdates && <Check size={16} />}</span><span>启动时检查更新</span></button><button role="menuitem" disabled={locked} onClick={() => { setOpen(null); onCheckUpdates(); }}><RefreshCw size={18} /><span>检查更新</span></button><div className="menu-divider" role="separator" />{settings.filter(item => !ios || item.value !== 'directory').map(item => <button key={item.value} role="menuitem" disabled={locked && !['help', 'about'].includes(item.value)} onClick={() => { setOpen(null); settingsButton.current?.focus(); onSetting(item.value); }}><item.icon size={18} /><span>{item.label}</span></button>)}</div>}
     </div>
   </div>;
 }

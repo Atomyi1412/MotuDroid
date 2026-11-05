@@ -44,6 +44,9 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Validate release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node -e "if(process.env.GITHUB_REF_NAME !== 'v'+require('./package.json').version)process.exit(1)"
       - name: Run tests
         run: npm test
       - name: Build renderer
@@ -56,12 +59,23 @@ jobs:
         run: node scripts/check-ios-tool.mjs
       - name: Package application
         run: node scripts/package.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+      - name: Prepare Windows installer compiler
+        if: runner.os == 'Windows'
+        run: choco install nsis --yes --no-progress
+      - name: Build platform installer
+        run: node scripts/package-installer.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+      - name: Test Windows installer in isolated directory
+        if: runner.os == 'Windows'
+        run: node scripts/test-installer.mjs
       - name: Verify application archive
         run: node scripts/verify-release.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: release/*.zip
+          path: |
+            release/*.zip
+            release/*.exe
+            release/*.dmg
           if-no-files-found: error
           retention-days: 30
 
@@ -90,6 +104,7 @@ jobs:
       - name: Create source archive and checksums
         run: |
           node scripts/finalize.mjs
+          node scripts/generate-update-manifest.mjs
           node scripts/verify-release.mjs --complete
       - uses: actions/upload-artifact@v4
         with:
@@ -102,3 +117,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "MotuDroid $GITHUB_REF_NAME" --notes-file docs/release-notes.md
+      - name: Publish public downloads and update manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+        run: node scripts/publish-public.mjs

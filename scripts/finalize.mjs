@@ -9,17 +9,17 @@ const version=JSON.parse(await fsp.readFile(path.join(root,'package.json'),'utf8
 const release=path.join(root,'release');
 const prefix=`MotuDroid-${version}-`;
 const source=new AdmZip();
-for(const file of ['package.json','package-lock.json','tsconfig.json','vite.config.ts','index.html','README.md','LICENSE','.gitignore','.gitattributes'])source.addLocalFile(path.join(root,file),'MotuDroid');
-for(const folder of ['src','electron','scripts','assets','tests','docs','android-helper','.github'])source.addLocalFolder(path.join(root,folder),'MotuDroid/'+folder);
+for(const file of ['package.json','package-lock.json','tsconfig.json','vite.config.ts','index.html','README.md','CHANGELOG.md','LICENSE','.gitignore','.gitattributes'])source.addLocalFile(path.join(root,file),'MotuDroid');
+for(const folder of ['src','electron','scripts','assets','tests','docs','android-helper','.github','packaging'])source.addLocalFolder(path.join(root,folder),'MotuDroid/'+folder);
 source.writeZip(path.join(release,prefix+'source.zip'));
 const checksums=[];
-for(const name of (await fsp.readdir(release)).filter(v=>v.startsWith(prefix)&&v.endsWith('.zip'))) {
-  const file=path.join(release,name),zip=new AdmZip(file),entries=zip.getEntries();
-  if(!name.includes('source')) {
+for(const name of (await fsp.readdir(release)).filter(v=>v.startsWith(prefix)&&/\.(zip|exe|dmg)$/.test(v))) {
+  const file=path.join(release,name),entries=name.endsWith('.zip')?new AdmZip(file).getEntries():[];
+  if(name.endsWith('.zip')&&!name.includes('source')) {
     if(!entries.some(v=>v.entryName.endsWith('/app.asar')))throw Error('Missing application archive: '+name);
     if(!entries.some(v=>v.entryName.endsWith('docs/device-verification.json')))throw Error('Missing verification report: '+name);
   }
-  if(name.includes('macOS')) {
+  if(name.includes('macOS')&&name.endsWith('.zip')) {
     if(entries.filter(v=>((v.header.attr>>>16)&0xf000)===0xa000).length!==14)throw Error('Mac framework links missing');
     const main=entries.find(v=>v.entryName==='MotuDroid.app/Contents/MacOS/Electron');
     const adb=entries.find(v=>v.entryName.endsWith('platform-tools/adb'));

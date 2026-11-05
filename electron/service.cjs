@@ -17,19 +17,25 @@ class Service {
     fs.rmSync(this.tempRoot, { recursive: true, force: true });
     fs.mkdirSync(this.tempRoot, { recursive: true });
     this.settingsFile = path.join(dataDir, 'settings.json');
-    this.settings = { exportDir: path.join(downloads, 'MotuDroid'), adbPath: '', theme: 'light' };
+    this.settings = { exportDir: path.join(downloads, 'MotuDroid'), adbPath: '', theme: 'light', checkForUpdates: true, skippedVersion: '' };
     try { Object.assign(this.settings, JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'))); } catch {}
     if (!Object.hasOwn(themePalettes, this.settings.theme)) this.settings.theme = 'light';
+    this.settings.checkForUpdates = this.settings.checkForUpdates !== false;
+    if (typeof this.settings.skippedVersion !== 'string') this.settings.skippedVersion = '';
     this.adb = new Adb({ resources, customPath: this.settings.adbPath }); this.ios = new Ios({ resources }); this.preview = null; this.busy = false; this.reading = 0; this.detailsCache = new Map(); this.packageLabels = new Map();
     this.historyFile = path.join(dataDir, 'history.json');
     try { this.history = JSON.parse(fs.readFileSync(this.historyFile, 'utf8')).slice(0, 50); } catch { this.history = []; }
   }
   async saveSettings(patch) {
-    if (this.busy && Object.keys(patch).some(key => key !== 'theme')) throw new DeviceError('任务进行中，请在任务结束后修改设置。');
+    if (this.busy && Object.keys(patch).some(key => !['theme', 'checkForUpdates'].includes(key))) throw new DeviceError('任务进行中，请在任务结束后修改设置。');
+    if (patch.checkForUpdates !== undefined && typeof patch.checkForUpdates !== 'boolean') throw new DeviceError('更新检查设置无效。');
+    if (patch.skippedVersion !== undefined && (typeof patch.skippedVersion !== 'string' || (patch.skippedVersion && !/^\d+\.\d+\.\d+$/.test(patch.skippedVersion)))) throw new DeviceError('跳过的更新版本无效。');
     if (patch.theme !== undefined && !Object.hasOwn(themePalettes, patch.theme)) throw new DeviceError('请选择明亮、黑暗或绿色主题。');
     if (patch.exportDir !== undefined) { if (!path.isAbsolute(patch.exportDir)) throw new DeviceError('导出目录必须是绝对路径。'); this.settings.exportDir = patch.exportDir; }
     if (patch.adbPath !== undefined) { if (patch.adbPath && (!path.isAbsolute(patch.adbPath) || !fs.statSync(patch.adbPath).isFile())) throw new DeviceError('请选择有效的 ADB 可执行文件。'); this.settings.adbPath = patch.adbPath; this.adb.customPath = patch.adbPath; }
     if (patch.theme !== undefined) this.settings.theme = patch.theme;
+    if (patch.checkForUpdates !== undefined) this.settings.checkForUpdates = patch.checkForUpdates;
+    if (patch.skippedVersion !== undefined) this.settings.skippedVersion = patch.skippedVersion;
     this.settingsWrite = (this.settingsWrite || Promise.resolve()).catch(() => {}).then(() => fsp.writeFile(this.settingsFile, JSON.stringify(this.settings, null, 2)));
     await this.settingsWrite; return this.getSettings();
   }

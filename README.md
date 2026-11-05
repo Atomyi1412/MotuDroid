@@ -1,17 +1,17 @@
-# MotuDroid · 安卓安装包工作台
+# MotuDroid · 移动安装包工作台
 
 Windows 与 macOS 桌面工具，用来导出安卓手机、安卓模拟器上的安装包，连接 iPhone / iPad，并安装 APK / XAPK / IPA。界面为中文，内置 ADB 与 go-ios，不需要另外安装 Python、Java、Node.js 或 APKPure。所有安装包与设备数据在本地处理。
 
 ## Windows 使用
 
-1. 完整解压 `MotuDroid-1.2.1-Windows-x64.zip`。
+1. 推荐运行 `MotuDroid-1.3.0-Windows-x64-Setup.exe`，选择安装目录；也可完整解压 `MotuDroid-1.3.0-Windows-x64.zip` 使用免安装版本。
 2. 双击解压目录中的 `MotuDroid.exe`。请保留同目录其他文件，不要只复制 EXE。
 3. 手机开启开发者选项和 USB 调试，连接电脑，在手机上允许调试；模拟器先启动。
 4. 在顶部左侧选择目标设备。多台设备同时连接时请核对设备名称与序列号。右侧“打开安装包”支持 APK / XAPK / IPA。
 
 ## macOS 使用
 
-选择匹配 CPU 的 ZIP：Apple Silicon（M1/M2/M3/M4 等）选择 `arm64`，Intel 选择 `x64`。建议 macOS 12 或更新版本。
+推荐下载 DMG，打开后将 MotuDroid 拖到“应用程序”，已有旧版时先退出旧版再替换。也保留 ZIP 和首次启动脚本。选择匹配 CPU 的安装包：Apple Silicon（M1/M2/M3/M4 等）选择 `arm64`，Intel 选择 `x64`。建议 macOS 12 或更新版本。
 
 包含完整 Electron、Mac ADB 与同时支持 Apple Silicon / Intel 的 go-ios。GitHub Actions 配置了两种 Mac 架构的构建与原生 iOS 工具启动检查；这些检查不替代 Mac 桌面与真机 USB 验收。发行包未使用 Apple Developer ID 签名或公证。
 
@@ -58,6 +58,16 @@ Google Play 来源依据系统安装来源识别；经 ADB 重装或来源缺失
 普通未越狱 iOS 设备不能像安卓一样直接导出可重新安装的 IPA。本工具选中 iOS 设备时隐藏导出选项、导出目录及导出按钮，后端也拒绝 iOS 导出请求。需要安装包时请使用开发者提供的原始 IPA。当前没有 iOS 模拟器管理、App Store 下载、解密或应用数据备份功能。
 
 1.2.1 已完成 IPA/协议模拟测试和本机 go-ios 只读检测，当前没有连接的 iOS 真机，尚未完成真实 iPhone / iPad 安装验收。
+
+## 自动检查更新
+
+右上角设置菜单提供“启动时检查更新”（默认开启）和“检查更新”。启动后空闲四秒检查公开发行源，不需要 GitHub 登录。后台网络失败不会弹窗打断操作，手动检查会显示结果。
+
+发现新版后显示版本、发布时间和更新说明，可选择“跳过此版本”“稍后提醒”或“更新”。跳过只对当前新版生效，手动检查始终可再次找到它。下载提供进度、取消和中断续传；校验 SHA-256 通过后才启动安装器。
+
+Windows 更新到当前运行目录，安装时保留设置、导出的文件及用户数据；macOS 打开对应架构的 DMG，由用户退出旧版并拖入“应用程序”替换。下载和校验期间暂时禁止设备安装、导出、文件解析和数据清理；退出前应先取消下载或等待完成。软件更新不会安装或删除手机上的应用。
+
+[官方下载与版本说明](https://github.com/Atomyi1412/MotuDroid-releases/releases/latest)。私有源码仓库不作为客户端更新源，客户端不含 GitHub Token。1.2.1 及更早版本尚无更新模块，需要先手动安装 1.3.0，后续版本即可从设置中检查。
 
 ## 清理数据
 

@@ -1,0 +1,18 @@
+import { Download, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { Dialog } from './Dialog';
+export type UpdateState = { phase: 'idle' | 'checking' | 'available' | 'downloading' | 'verifying' | 'ready' | 'handoff' | 'current' | 'failed' | 'cancelled'; id?: string; message: string; currentVersion?: string; manual?: boolean; downloaded?: number; total?: number | null; percent?: number | null; release?: { version: string; mandatory: boolean; publishedAtUtc: string; releaseNotes: string[] } };
+const size = (value: number) => `${(value / 1024 ** 2).toFixed(1)} MB`;
+export function UpdateDialog({ state, blocked, onDismiss, onDownload, onInstall, onCheck, onCancel, onNotes }: { state: UpdateState; blocked: boolean; onDismiss: (action: 'skip' | 'later') => void; onDownload: () => void; onInstall: () => void; onCheck: () => void; onCancel: () => void; onNotes: () => void }) {
+  const working = ['checking', 'downloading', 'verifying'].includes(state.phase), release = state.release;
+  const title = state.phase === 'available' ? '发现新版本' : state.phase === 'failed' ? '更新未完成' : state.phase === 'current' ? '检查更新' : '软件更新';
+  const footer = state.phase === 'available' ? <>{!release?.mandatory && <button className="button secondary" onClick={() => onDismiss('skip')}>跳过此版本</button>}<button className="button secondary" onClick={() => onDismiss('later')}>稍后提醒</button><button className="button primary" disabled={blocked} onClick={onDownload}><Download size={17} />更新</button></> : working ? <button className="button secondary" onClick={onCancel}>取消{state.phase === 'checking' ? '检查' : '下载'}</button> : state.phase === 'ready' ? <><button className="button secondary" onClick={() => onDismiss('later')}>稍后安装</button><button className="button primary" onClick={onInstall}>开始安装</button></> : <><button className="button secondary" onClick={() => onDismiss('later')}>关闭</button>{['failed', 'cancelled'].includes(state.phase) && <button className="button primary" disabled={blocked} onClick={release ? onDownload : onCheck}><RefreshCw size={17} />重试</button>}</>;
+  return <Dialog title={title} className="update-dialog" busy={working} onClose={() => onDismiss('later')} footer={footer}>
+    {release && <><h3 className="update-version">v{release.version}</h3><p className="update-description">{state.phase === 'available' ? '发现新的 MotuDroid 版本，是否现在下载并安装？' : state.message}</p><p className="update-date">发布时间：{new Date(release.publishedAtUtc).toLocaleString('zh-CN', { hour12: false })}</p></>}
+    {working && <div className="update-progress" role="status"><div><Loader2 size={18} className="spin" /><span>{state.message}</span></div>{state.phase !== 'checking' && <><div className="progress-track">{state.percent == null ? <span className="indeterminate" /> : <span style={{ width: `${state.percent}%` }} />}</div><p>{size(state.downloaded || 0)}{state.total ? ` / ${size(state.total)}` : ''}{state.percent != null ? ` · ${state.percent}%` : ''}</p></>}</div>}
+    {state.phase === 'available' && <section className="update-notes"><h4>本次更新</h4>{release?.releaseNotes.length ? <ul>{release.releaseNotes.map((note, index) => <li key={index}>{note}</li>)}</ul> : <p>此版本未提供详细说明。</p>}</section>}
+    {!release && !working && <p className={state.phase === 'failed' ? 'dialog-error' : 'update-description'} role="status">{state.message || '正在获取更新信息…'}</p>}
+    {release && ['failed', 'cancelled'].includes(state.phase) && <p className="dialog-error" role="alert">{state.message}</p>}
+    {blocked && state.phase === 'available' && <p className="field-hint">设备任务结束后可开始更新。</p>}
+    {release && <button className="text-button update-notes-link" onClick={onNotes}><ExternalLink size={14} />查看完整更新说明</button>}
+  </Dialog>;
+}

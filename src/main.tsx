@@ -11,14 +11,15 @@ import { TitlebarMenus, type SettingKind } from './TitlebarMenus';
 import { SettingsDialog } from './SettingsDialog';
 import { Dialog } from './Dialog';
 import { CleanupDialog } from './CleanupDialog';
+import { UpdateDialog, type UpdateState } from './UpdateDialog';
 
 type Device = { serial: string; state: string; model: string; emulator: boolean; aliases?: string[]; platform?: 'android' | 'ios'; connectionMessage?: string };
 type DeviceInfo = { model: string; manufacturer: string; android: string; sdk: number; abis: string[]; os?: string; productType?: string };
 type InstalledApp = { packageName: string; versionCode: string; installer: string; googlePlay: boolean; label?: string; icon?: string };
 type Detail = InstalledApp & { versionName: string; splitCount: number; suggestedType: string; paths: string[]; platform?: string; size?: number; minOS?: string; appType?: string };
 type Preview = { token: string; source: string; size: number; packageName: string; label: string; icon: string; versionName: string; versionCode: string; minSdk: number; type: string; apkCount: number; obbCount: number; abis: string[]; platform?: string; minOS?: string; signature?: string };
-type Config = { exportDir: string; adbPath: string; resolvedAdb: string; platform: string; theme: Theme; iosToolAvailable?: boolean; iosStatus?: string };
-declare global { interface Window { dock: { call: (name: string, args?: unknown) => Promise<{ ok: boolean; data: unknown; error?: { message: string; detail: string; task?: Task } }>; filePath: (file: File) => string; onProgress: (callback: (task: Task) => void) => () => void } } }
+type Config = { exportDir: string; adbPath: string; resolvedAdb: string; platform: string; theme: Theme; iosToolAvailable?: boolean; iosStatus?: string; checkForUpdates: boolean; skippedVersion: string };
+declare global { interface Window { dock: { call: (name: string, args?: unknown) => Promise<{ ok: boolean; data: unknown; error?: { message: string; detail: string; task?: Task } }>; filePath: (file: File) => string; onProgress: (callback: (task: Task) => void) => () => void; onUpdate: (callback: (state: UpdateState) => void) => () => void } } }
 async function call<T>(name: string, args?: unknown): Promise<T> { const result = await window.dock.call(name, args); if (!result.ok) throw Object.assign(new Error(result.error?.message || '操作失败'), { detail: result.error?.detail, task: result.error?.task }); return result.data as T; }
 const bytes = (n: number) => !n ? '—' : n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : `${(n / 1024 ** 2).toFixed(1)} MB`;
 const fileName = (p: string) => p.split(/[\\/]/).at(-1);
@@ -55,6 +56,9 @@ function FeedbackNotice({ task, onDismiss, onReveal }: { task: Task | null; onDi
 function App() {
   const [page, setPage] = useState('apps');
   const [theme, setTheme] = useState<Theme>('light');
+  const [update, setUpdate] = useState<UpdateState>({ phase: 'idle', message: '' }), [updateOpen, setUpdateOpen] = useState(false);
+  const startupChecked = useRef(false);
+  const updating = ['downloading', 'verifying', 'ready', 'handoff'].includes(update.phase);
   const [settingsDialog, setSettingsDialog] = useState<Exclude<SettingKind, 'connection'> | null>(null);
   const [connectionError, setConnectionError] = useState('');
   const themeGeneration = useRef(0);
@@ -91,8 +95,10 @@ function App() {
     if (!window.dock) { fail(new Error('请从 MotuDroid 桌面应用打开此界面。')); return; }
     refreshDevices(); call<Config>('settings').then(value => { setConfig(value); setTheme(value.theme || 'light'); }).catch(fail); loadHistory().catch(fail);
     const off = window.dock.onProgress(next => { showTask(next); if (next.state !== 'running') loadHistory().catch(fail); });
+    const offUpdate = window.dock.onUpdate(setUpdate);
+    void call<UpdateState>('update-state').then(setUpdate).catch(fail);
     const timer = setInterval(() => { if (!busyRef.current) refreshDevices(); }, 10000);
-    return () => { off(); clearInterval(timer); };
+    return () => { off(); offUpdate(); clearInterval(timer); };
   }, []);
   useEffect(() => {
     let active = true;
@@ -127,7 +133,22 @@ function App() {
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const filtered = apps.filter(v => `${v.packageName} ${v.label || ''}`.toLowerCase().includes(query.toLowerCase()));
   const connected = devices.filter(v => v.state === 'device').length;
-  const locked = busy || inspecting;
+  const locked = busy || inspecting || updating;
+  const updateBlocked = busy || inspecting || detailLoading || connecting || connectOpen || settingsDialog !== null;
+  useEffect(() => {
+    if (!updateBlocked && (update.phase === 'available' || (update.manual && ['failed', 'current', 'cancelled'].includes(update.phase)))) setUpdateOpen(true);
+  }, [update, updateBlocked]);
+  useEffect(() => {
+    if (!config || startupChecked.current || updateBlocked || !config.checkForUpdates) return;
+    const timer = setTimeout(() => { startupChecked.current = true; void call('update-check', { manual: false }).catch(() => {}); }, 4000);
+    return () => clearTimeout(timer);
+  }, [config?.checkForUpdates, updateBlocked]);
+  async function updateAction(name: string, args?: unknown) {
+    try { return await call<UpdateState>(name, args); }
+    catch (error) { setUpdate(previous => ({ ...previous, phase: 'failed', manual: true, message: error instanceof Error ? error.message : '更新操作失败。' })); setUpdateOpen(true); }
+  }
+  function checkUpdates() { startupChecked.current = true; setUpdateOpen(true); void updateAction('update-check', { manual: true }); }
+  async function downloadUpdate() { const result = await updateAction('update-download'); if (result?.phase === 'ready') await updateAction('update-install'); }
   const exportSelected = () => !iosDevice && detail && perform(() => call<Task>('export', { serial, packageName: detail.packageName, format, includeObb }));
   const openPackage = () => { setPage('install'); void inspect(); };
   const deviceState = ready ? '已连接' : current?.state === 'unauthorized' ? '等待授权' : current ? '设备离线' : '未连接设备';
@@ -145,7 +166,7 @@ function App() {
         <span className="version">v{packageMeta.version}</span>
       </div>
       <div className="titlebar-actions">
-        <span className="connection-status"><i className={connected ? 'online' : ''} />{connected ? `${connected} 台设备在线` : '未连接设备'}</span><TitlebarMenus theme={theme} onTheme={value => { void changeTheme(value); }} onSetting={openSetting} locked={locked} ios={iosDevice} />
+        {['checking', 'downloading', 'verifying'].includes(update.phase) && <span className="titlebar-update-status"><Loader2 size={14} className="spin" />{update.phase === 'checking' ? '正在检查更新…' : '正在下载并校验更新…'}</span>}<span className="connection-status"><i className={connected ? 'online' : ''} />{connected ? `${connected} 台设备在线` : '未连接设备'}</span><TitlebarMenus theme={theme} onTheme={value => { void changeTheme(value); }} onSetting={openSetting} locked={locked || update.phase === 'checking'} ios={iosDevice} checkForUpdates={config?.checkForUpdates !== false} onToggleUpdates={() => { if (config) void call<Config>('save-settings', { checkForUpdates: !config.checkForUpdates }).then(setConfig).catch(fail); }} onCheckUpdates={checkUpdates} />
       </div>
     </header>
 
@@ -218,6 +239,7 @@ function App() {
       <p className="dialog-intro">已检测到的设备无需操作。仅在模拟器未出现时，输入地址与端口手动连接。</p>
       <form id="connection-form" onSubmit={async event => { event.preventDefault(); setConnecting(true); setConnectionError(''); try { await call('connect', { address: address.trim() }); setConnectOpen(false); await refreshDevices(); } catch (error) { setConnectionError(error instanceof Error ? error.message : '连接失败，请检查地址与端口。'); } finally { setConnecting(false); } }}><label className="field-label" htmlFor="address">ADB 地址</label><input className="dialog-input" id="address" data-autofocus value={address} disabled={connecting} placeholder="127.0.0.1:5555" onChange={event => setAddress(event.target.value)} /><p className="field-hint">请先在模拟器中开启 ADB，地址和端口以模拟器设置为准。</p>{connectionError && <p className="dialog-error" role="alert">{connectionError}</p>}</form>
     </Dialog>}
+    {updateOpen && <UpdateDialog state={update} blocked={updateBlocked} onDismiss={action => { void updateAction('update-dismiss', { action }).then(result => { if (result?.phase === 'idle') setUpdateOpen(false); }); }} onCheck={checkUpdates} onDownload={() => { void downloadUpdate(); }} onInstall={() => { void updateAction('update-install'); }} onCancel={() => { void updateAction('update-cancel'); }} onNotes={() => { void call('update-notes').catch(fail); }} />}
   </div>;
 }
 createRoot(document.getElementById('root')!).render(<App />);
