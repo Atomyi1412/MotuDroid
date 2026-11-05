@@ -1,0 +1,22 @@
+{
+  "version": "1.0.3",
+  "project": "E:\\codex\\MotuDroid",
+  "rawConnections": 3,
+  "visibleDevices": 2,
+  "visibleEmulators": 1,
+  "labels": [
+    {
+      "emulator": false,
+      "count": 43,
+      "labeled": 43
+    },
+    {
+      "emulator": true,
+      "count": 11,
+      "labeled": 11
+    }
+  ],
+  "legacyXapkIntegrity": true,
+  "newXapkRoundTrip": true,
+  "macRuntimeTested": false
+}
