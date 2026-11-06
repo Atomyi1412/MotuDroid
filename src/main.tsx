@@ -151,7 +151,7 @@ function App() {
   async function downloadUpdate() { const result = await updateAction('update-download'); if (result?.phase === 'ready') await updateAction('update-install'); }
   const exportSelected = () => !iosDevice && detail && perform(() => call<Task>('export', { serial, packageName: detail.packageName, format, includeObb }));
   const openPackage = () => { setPage('install'); void inspect(); };
-  const deviceState = ready ? '已连接' : current?.state === 'unauthorized' ? '等待授权' : current ? '设备离线' : '未连接设备';
+  const deviceState = ready ? '已连接' : current?.state === 'unauthorized' ? '等待授权' : current ? '设备离线' : '未连接';
   const tabs = [
     { id: 'apps', title: '应用详情', icon: Package },
     { id: 'install', title: '安装应用', icon: ArrowDownToLine },
@@ -171,10 +171,10 @@ function App() {
     </header>
 
     <div className="toolbar" role="toolbar" aria-label="常用操作">
-      <section className="toolbar-device" aria-label="当前设备">
-        <div className="toolbar-device-summary"><div className="device-state-line"><span>当前设备</span><span className={`pill ${ready ? 'green' : current?.state === 'unauthorized' ? 'amber' : 'gray'}`}>{deviceState}</span></div><div className="device-specs">{info && ready ? <><span>{iosDevice ? 'Apple 设备' : current?.emulator ? '安卓模拟器' : '安卓手机'}</span><span>{iosDevice ? `iOS ${info.os}` : `Android ${info.android}`}</span><span className="device-abi">{info.abis[0]}</span></> : <span title={current?.connectionMessage}>{current?.state === 'unauthorized' ? iosDevice ? '请解锁设备并信任此电脑' : '请在手机上允许 USB 调试' : '连接手机或启动模拟器'}</span>}</div></div>
-        <div className="select-wrap device-select" title={current ? `${current.model} · ${serial}` : '自动检测已连接的设备'}><span className="select-device-icon">{current?.emulator ? <Monitor size={18} /> : <Smartphone size={18} />}</span><select aria-label="选择设备" value={serial} disabled={locked} onChange={e => setSerial(e.target.value)}>{!devices.length && <option value="">暂无设备 · 自动检测中</option>}{devices.map(v => <option key={v.serial} value={v.serial}>{v.model} · {v.serial}{v.state !== 'device' ? ` · ${v.state === 'unauthorized' ? '未授权' : '离线'}` : ''}</option>)}</select><ChevronDown size={14} /></div>
-        <div className="toolbar-device-actions"><button className="icon-button" title="刷新设备（平时自动检测）" aria-label="刷新设备" disabled={locked || refreshing} onClick={refreshDevices}><RefreshCw size={17} className={refreshing ? 'spin' : ''} /></button><button className="icon-button" title="未找到设备？手动连接" aria-label="未找到设备？" disabled={locked} onClick={openConnection}><Cable size={18} /></button></div>
+      <section className="toolbar-device" aria-label="设备">
+        <div className="toolbar-device-summary"><div className="device-state-line"><span className={`pill ${ready ? 'green' : current?.state === 'unauthorized' ? 'amber' : 'gray'}`}>{deviceState}</span></div><div className="device-specs">{info && ready ? <><span>{iosDevice ? 'Apple 设备' : current?.emulator ? '安卓模拟器' : '安卓手机'}</span><span>{iosDevice ? `iOS ${info.os}` : `Android ${info.android}`}</span><span className="device-abi">{info.abis[0]}</span></> : <span title={current?.connectionMessage}>{current?.state === 'unauthorized' ? iosDevice ? '请解锁设备并信任此电脑' : '请在手机上允许 USB 调试' : '自动检测中'}</span>}</div></div>
+        <div className="select-wrap device-select" title={current ? `${current.model} · ${serial}` : '自动检测设备'}><span className="select-device-icon">{current?.emulator ? <Monitor size={18} /> : <Smartphone size={18} />}</span><select aria-label="选择设备" value={serial} disabled={locked} onChange={e => setSerial(e.target.value)}>{!devices.length && <option value="">暂无设备</option>}{devices.map(v => <option key={v.serial} value={v.serial}>{v.model} · {v.serial}{v.state !== 'device' ? ` · ${v.state === 'unauthorized' ? '未授权' : '离线'}` : ''}</option>)}</select><ChevronDown size={14} /></div>
+        <div className="toolbar-device-actions"><button className="icon-button" title="刷新设备列表" aria-label="刷新设备列表" disabled={locked || refreshing} onClick={refreshDevices}><RefreshCw size={17} className={refreshing ? 'spin' : ''} /></button><button className="icon-button" title="手动连接设备" aria-label="手动连接设备" disabled={locked} onClick={openConnection}><Cable size={18} /></button></div>
       </section>
       <FeedbackNotice task={task} onDismiss={() => setTask(null)} onReveal={file => { void call('reveal', { file }).catch(fail); }} />
       <div className="toolbar-files"><button className="tool-button" disabled={locked} onClick={openPackage}><FolderOpen size={20} /><span>打开安装包</span></button></div>
