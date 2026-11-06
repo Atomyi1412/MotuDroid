@@ -66,7 +66,13 @@ class Adb {
       child.stdout.on('data', data => { stdout = (stdout + data).slice(-4 * 1024 * 1024); onOutput?.(data.toString()); });
       child.stderr.on('data', data => { stderr = (stderr + data).slice(-1024 * 1024); onOutput?.(data.toString()); });
       child.on('error', error => { clearTimeout(timer); if (!ended) reject(new DeviceError(error.code === 'ENOENT' ? '找不到 ADB。请在设置中选择 adb 可执行文件。' : '无法启动 ADB', error.message)); });
-      child.on('close', code => { clearTimeout(timer); if (ended) return; if (code !== 0 || /(?:^|\n)Failure\s*\[/.test(stdout)) reject(new DeviceError(friendlyError(stdout + stderr), (stdout + stderr).trim())); else resolve(stdout.trim()); });
+      child.on('close', code => {
+        clearTimeout(timer); if (ended) return;
+        if (code !== 0 || /(?:^|\n)Failure\s*\[/.test(stdout)) {
+          const output = (stdout + stderr).trim();
+          reject(new DeviceError(output ? friendlyError(output) : 'ADB 命令未完成，设备没有返回错误说明。', output || `退出代码：${code ?? '进程中断'}\n命令：adb ${serial ? `-s ${serial} ` : ''}${args.join(' ')}`));
+        } else resolve(stdout.trim());
+      });
     });
   }
   shell(serial, command, options = {}) { return this.run(['shell', command], { ...options, serial }); }
@@ -97,15 +103,32 @@ class Adb {
     const prop = key => data.match(new RegExp('\\[' + key.replace(/\./g, '\\.') + '\\]: \\[(.*?)\\]'))?.[1] || '';
     return { serial, model: prop('ro.product.model'), manufacturer: prop('ro.product.manufacturer'), android: prop('ro.build.version.release'), sdk: Number(prop('ro.build.version.sdk')), abis: (prop('ro.product.cpu.abilist') || prop('ro.product.cpu.abi')).split(',').filter(Boolean) };
   }
-  async packages(serial, includeSystem = false) {
+  async currentUser(serial) {
+    const details = [];
+    for (const command of ['am get-current-user', 'cmd activity get-current-user']) {
+      try {
+        const output = (await this.shell(serial, command)).trim();
+        if (/^\d+$/.test(output) && Number(output) <= 2147483647) return Number(output);
+        details.push(`${command}: ${output || '未返回用户编号'}`);
+      } catch (error) { details.push(`${command}: ${error.detail || error.message}`); }
+    }
+    throw new DeviceError('无法确认当前 Android 用户，已停止操作。请重新连接设备后重试。', details.join('\n'));
+  }
+  async packages(serial, includeSystem = false, userId) {
     await this.assertReady(serial);
+    const user = userId ?? await this.currentUser(serial);
+    if (!Number.isInteger(user) || user < 0 || user > 2147483647) throw new DeviceError('Android 用户编号无效。');
     let text;
-    try { text = await this.shell(serial, `pm list packages --user current ${includeSystem ? '' : '-3'} -f -i --show-versioncode`); }
-    catch { text = await this.shell(serial, `pm list packages --user current ${includeSystem ? '' : '-3'} -f -i`); }
+    // Android 9 / LDPlayer may silently return no rows for the alias "current".
+    // Resolve the foreground user; never assume owner user 0 or query every user.
+    try { text = await this.shell(serial, `pm list packages --user ${user} ${includeSystem ? '' : '-3'} -f -i --show-versioncode`); }
+    catch { text = await this.shell(serial, `pm list packages --user ${user} ${includeSystem ? '' : '-3'} -f -i`); }
     return parsePackages(text);
   }
   async paths(serial, pkg) {
-    const output = await this.shell(serial, `pm path --user current ${quote(checkPackage(pkg))}`);
+    checkPackage(pkg);
+    const user = await this.currentUser(serial);
+    const output = await this.shell(serial, `pm path --user ${user} ${quote(pkg)}`);
     const paths = output.split(/\r?\n/).filter(v => v.startsWith('package:')).map(v => v.slice(8).trim());
     if (!paths.length) throw new DeviceError('设备上没有找到该应用，请刷新应用列表。');
     if (paths.some(v => !v.startsWith('/') || !v.endsWith('.apk'))) throw new DeviceError('设备返回了无效的安装包路径。');

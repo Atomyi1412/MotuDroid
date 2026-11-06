@@ -5,7 +5,8 @@ const pkg = 'com.example.fixture', serial = 'test-target';
 const request = (action, confirmed = false) => ({ serial, packageName: pkg, action, confirmed });
 function mockAndroid(service) {
   service.adb.assertReady = async value => assert.equal(value, serial);
-  service.adb.packages = async value => { assert.equal(value, serial); return [{ packageName: pkg }]; };
+  service.adb.currentUser = async value => { assert.equal(value, serial); return 10; };
+  service.adb.packages = async (value, _all, user) => { assert.equal(value, serial); assert.equal(user, 10); return [{ packageName: pkg }]; };
 }
 test('destructive actions require confirmation and never operate with an invalid action, serial or package', () => fixture(async dir => {
   const service = serviceAt(dir); let writes = 0; service.adb.shell = async () => { writes++; };
@@ -31,7 +32,7 @@ test('launch resolves the exact package entry, then starts it with the current A
     return command.startsWith('cmd package') ? `${pkg}/.MainActivity` : 'Status: ok\nActivity: com.example.fixture/.MainActivity\nComplete';
   };
   assert.equal((await service.appAction(request('launch'))).state, 'success');
-  assert.match(commands[0], /resolve-activity.*--user current/); assert.match(commands[1], /am start --user current -W -n 'com.example.fixture\/.MainActivity'/);
+  assert.match(commands[0], /resolve-activity.*--user 10/); assert.match(commands[1], /am start --user 10 -W -n 'com.example.fixture\/.MainActivity'/);
   commands.length = 0; service.adb.shell = async (_value, command) => { commands.push(command); return 'com.other.app/.MainActivity'; };
   await assert.rejects(service.appAction(request('launch')), /桌面入口/); assert.equal(commands.length, 1);
 }));
@@ -39,6 +40,7 @@ test('launch resolves the exact package entry, then starts it with the current A
 test('an application named error does not turn a successful Android launch into a failure', () => fixture(async dir => {
   const service = serviceAt(dir), packageName = 'com.error.app';
   service.adb.assertReady = async () => {};
+  service.adb.currentUser = async () => 10;
   service.adb.packages = async () => [{ packageName }];
   service.adb.shell = async (_serial, command) => command.startsWith('cmd package') ? `${packageName}/.Main` : `Starting: Intent { cmp=${packageName}/.Main }\nStatus: ok`;
   assert.equal((await service.appAction({ ...request('launch'), packageName })).state, 'success');
@@ -46,9 +48,9 @@ test('an application named error does not turn a successful Android launch into 
 
 test('stop and clear bind the selected device; zero-exit permission errors produce one failure task', () => fixture(async dir => {
   const service = serviceAt(dir); mockAndroid(service); const progress = []; service.progress = value => progress.push(value);
-  service.adb.shell = async (value, command) => { assert.equal(value, serial); assert.equal(command, `am force-stop --user current '${pkg}'`); return ''; };
+  service.adb.shell = async (value, command) => { assert.equal(value, serial); assert.equal(command, `am force-stop --user 10 '${pkg}'`); return ''; };
   assert.equal((await service.appAction(request('stop'))).state, 'success');
-  service.adb.shell = async (_value, command) => { assert.equal(command, `pm clear --user current '${pkg}'`); return 'Success'; };
+  service.adb.shell = async (_value, command) => { assert.equal(command, `pm clear --user 10 '${pkg}'`); return 'Success'; };
   assert.equal((await service.appAction(request('clear', true))).state, 'success');
   service.adb.shell = async () => 'Error: java.lang.SecurityException: permission denied';
   const before = service.history.length;
@@ -59,7 +61,7 @@ test('stop and clear bind the selected device; zero-exit permission errors produ
 test('uninstall is verified by the current installed-app list and never silently falls back to a different command', () => fixture(async dir => {
   const service = serviceAt(dir); mockAndroid(service); let removed = false, commands = 0;
   service.adb.packages = async () => removed ? [] : [{ packageName: pkg }];
-  service.adb.shell = async (value, command) => { assert.equal(value, serial); assert.equal(command, `pm uninstall --user current '${pkg}'`); removed = true; commands++; return 'Success'; };
+  service.adb.shell = async (value, command) => { assert.equal(value, serial); assert.equal(command, `pm uninstall --user 10 '${pkg}'`); removed = true; commands++; return 'Success'; };
   assert.equal((await service.appAction(request('uninstall', true))).state, 'success'); assert.equal(commands, 1);
   removed = false; service.adb.shell = async () => 'Success';
   await assert.rejects(service.appAction(request('uninstall', true)), /回读仍有/);
