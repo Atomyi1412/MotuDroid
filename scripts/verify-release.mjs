@@ -24,13 +24,13 @@ for (const file of files) {
   try {
     const read = name => extractFile(asar, path.normalize(name));
     assert.equal(JSON.parse(read('package.json')).version, version);
-    for (const name of ['electron/ios.cjs', 'electron/ipa.cjs', 'electron/updater.cjs', 'assets/themes.json']) assert.ok(read(name).length, name);
+    for (const name of ['electron/ios.cjs', 'electron/ipa.cjs', 'electron/updater.cjs', 'electron/app-actions.cjs', 'electron/apks.cjs', 'electron/diagnostics.cjs', 'assets/themes.json']) assert.ok(read(name).length, name);
     assert.ok(read('electron/updater.cjs').toString().includes('Atomyi1412/MotuDroid-releases'));
     const html = read('dist/index.html').toString();
     const assets = [...html.matchAll(/(?:src|href)="\.\/([^\"]+)"/g)].map(match => 'dist/' + match[1]);
     for (const name of assets) assert.ok(read(name).length, name);
     const bundle = read(assets.find(name => name.endsWith('.js'))).toString();
-    for (const text of ['清理数据', '确认清理', 'IPA', 'Bundle ID', 'summary-directory-button', '请切换到 iPhone / iPad', '启动时检查更新', '跳过此版本', 'update-download']) assert.ok(bundle.includes(text), text);
+    for (const text of ['清理数据', '确认清理', 'IPA', 'Bundle ID', 'summary-directory-button', '请切换到 iPhone / iPad', '启动时检查更新', '跳过此版本', 'update-download', '强行停止', '卸载应用', '导出诊断包', 'APKS', 'APKM']) assert.ok(bundle.includes(text), text);
     assert.deepEqual(JSON.parse(read('assets/themes.json')), JSON.parse(await fs.readFile('assets/themes.json', 'utf8')));
   } finally { await fs.rm(asar); }
   const ios = zip.getEntry(resource + `vendor/${mac ? 'darwin/go-ios/ios' : 'win32/go-ios/ios.exe'}`);

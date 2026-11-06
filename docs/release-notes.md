@@ -1,6 +1,9 @@
-MotuDroid 1.3.3 修复 Windows 更新安装问题。
+MotuDroid 1.4.0 增加应用管理、APKS / APKM 导入和诊断包导出。
 
-- 安装器覆盖当前目录前会等待旧版 MotuDroid 退出，避免 AdbWinApi.dll 被占用。
-- 等待超时会提示先关闭软件后重新运行安装程序。
-- 修复安装器完成页中文按钮和提示的编码显示。
-- 继续支持 Windows x64 和 macOS Apple Silicon（arm64），不提供 Intel Mac 包。
+- 应用详情可启动、强停、清除数据、卸载。清除和卸载需确认，系统应用受到保护。
+- iOS 提供启动、停止和卸载；不支持单独清除应用数据。启动和停止需要设备开发服务就绪。
+- 导入 APKM 和常见 bundletool APKS，按设备 API / ABI 选择变体，避免混装。
+- 设置 → 导出诊断包，生成含软件版本、连接状态和最近操作的 ZIP，自动遮盖设备标识、路径与常见凭据，不自动上传。
+- 暂不支持 APKS 中的 Play Asset Delivery、条件模块和部分特殊定向条件；遇到此类包会停止并提示按目标设备提取。
+
+支持 Windows x64 与 macOS Apple Silicon（arm64）。

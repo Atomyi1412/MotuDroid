@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cable, Check, CircleHelp, FolderOpen, Info, Palette, Settings, Usb, Trash2, RefreshCw } from 'lucide-react';
+import { Cable, Check, CircleHelp, FolderOpen, Info, Palette, Settings, Usb, Trash2, RefreshCw, FileArchive } from 'lucide-react';
 import { themeOptions, type Theme } from './theme';
 
-export type SettingKind = 'directory' | 'adb' | 'connection' | 'cleanup' | 'help' | 'about';
+export type SettingKind = 'directory' | 'adb' | 'connection' | 'cleanup' | 'diagnostics' | 'help' | 'about';
 export function TitlebarMenus({ theme, onTheme, onSetting, locked, ios = false, checkForUpdates, onToggleUpdates, onCheckUpdates }: { theme: Theme; onTheme: (value: Theme) => void; onSetting: (value: SettingKind) => void; locked: boolean; ios?: boolean; checkForUpdates: boolean; onToggleUpdates: () => void; onCheckUpdates: () => void }) {
   const [open, setOpen] = useState<'theme' | 'settings' | null>(null);
   const root = useRef<HTMLDivElement>(null), themeButton = useRef<HTMLButtonElement>(null), settingsButton = useRef<HTMLButtonElement>(null);
@@ -29,6 +29,7 @@ export function TitlebarMenus({ theme, onTheme, onSetting, locked, ios = false, 
     { value: 'adb', label: 'ADB 工具', icon: Usb },
     { value: 'connection', label: '手动连接', icon: Cable },
     { value: 'cleanup', label: '清理数据', icon: Trash2 },
+    { value: 'diagnostics', label: '导出诊断包', icon: FileArchive },
     { value: 'help', label: '连接帮助', icon: CircleHelp },
     { value: 'about', label: '关于 MotuDroid', icon: Info },
   ] as const;

@@ -77,6 +77,17 @@ function register() {
   handle('export', guard(args => service.exportApp(args)));
   handle('inspect', guard(({ file }) => service.inspect(file)));
   handle('install', guard(args => service.install(args)));
+  handle('app-action', guard(args => service.appAction(args)));
+  handle('export-diagnostics', guard(async ({ serial = '' } = {}) => {
+    if (service.busy || service.reading) throw new Error('请等待当前任务结束后导出诊断包。');
+    const name = `MotuDroid-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.zip`;
+    fs.mkdirSync(service.settings.exportDir, { recursive: true });
+    const result = await dialog.showSaveDialog(window, { title: '保存诊断包', defaultPath: path.join(service.settings.exportDir, name), filters: [{ name: '诊断包', extensions: ['zip'] }] });
+    if (result.canceled || !result.filePath) return null;
+    if (fs.existsSync(result.filePath)) throw new Error('此位置已有同名文件，请选择新文件名。');
+    if (['downloading', 'verifying', 'ready', 'handoff'].includes(updater.state.phase)) throw new Error('请先完成或取消软件更新。');
+    return service.exportDiagnostics({ file: result.filePath, serial, runtime: process.versions });
+  }));
   handle('update-state', () => updater.snapshot());
   handle('update-check', ({ manual = false } = {}) => updater.check(manual === true));
   handle('update-dismiss', ({ action } = {}) => updater.dismiss(action));
@@ -84,7 +95,7 @@ function register() {
   handle('update-download', () => updater.download());
   handle('update-notes', async () => { await shell.openExternal(await updater.openNotes()); });
   handle('update-install', async () => { const result = await updater.install(); if (result.phase === 'handoff' && process.platform === 'win32') setTimeout(() => app.quit(), 350); return result; });
-  handle('pick-package', async () => { const result = await dialog.showOpenDialog(window, { title: '选择安装包', properties: ['openFile'], filters: [{ name: '应用安装包', extensions: ['apk', 'xapk', 'ipa'] }] }); return result.canceled ? null : result.filePaths[0]; });
+  handle('pick-package', async () => { const result = await dialog.showOpenDialog(window, { title: '选择安装包', properties: ['openFile'], filters: [{ name: '应用安装包', extensions: ['apk', 'xapk', 'apks', 'apkm', 'ipa'] }] }); return result.canceled ? null : result.filePaths[0]; });
   handle('pick-directory', async () => { const result = await dialog.showOpenDialog(window, { title: '选择导出目录', defaultPath: service.settings.exportDir, properties: ['openDirectory', 'createDirectory'] }); return result.canceled ? null : result.filePaths[0]; });
   handle('pick-adb', async () => { const result = await dialog.showOpenDialog(window, { title: '选择 ADB 可执行文件', properties: ['openFile'], ...(process.platform === 'win32' ? { filters: [{ name: 'ADB', extensions: ['exe'] }] } : {}) }); return result.canceled ? null : result.filePaths[0]; });
   handle('reveal', async ({ file }) => {

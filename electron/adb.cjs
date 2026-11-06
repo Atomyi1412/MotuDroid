@@ -100,12 +100,12 @@ class Adb {
   async packages(serial, includeSystem = false) {
     await this.assertReady(serial);
     let text;
-    try { text = await this.shell(serial, `pm list packages ${includeSystem ? '' : '-3'} -f -i --show-versioncode`); }
-    catch { text = await this.shell(serial, `pm list packages ${includeSystem ? '' : '-3'} -f -i`); }
+    try { text = await this.shell(serial, `pm list packages --user current ${includeSystem ? '' : '-3'} -f -i --show-versioncode`); }
+    catch { text = await this.shell(serial, `pm list packages --user current ${includeSystem ? '' : '-3'} -f -i`); }
     return parsePackages(text);
   }
   async paths(serial, pkg) {
-    const output = await this.shell(serial, `pm path ${quote(checkPackage(pkg))}`);
+    const output = await this.shell(serial, `pm path --user current ${quote(checkPackage(pkg))}`);
     const paths = output.split(/\r?\n/).filter(v => v.startsWith('package:')).map(v => v.slice(8).trim());
     if (!paths.length) throw new DeviceError('设备上没有找到该应用，请刷新应用列表。');
     if (paths.some(v => !v.startsWith('/') || !v.endsWith('.apk'))) throw new DeviceError('设备返回了无效的安装包路径。');
@@ -113,7 +113,7 @@ class Adb {
   }
   async packageInfo(serial, pkg) {
     const output = await this.shell(serial, `dumpsys package ${quote(checkPackage(pkg))}`);
-    return { versionName: /versionName=(.*)/.exec(output)?.[1]?.trim() || '', versionCode: /versionCode=(\d+)/.exec(output)?.[1] || '', installer: /installerPackageName=([^\s]+)/.exec(output)?.[1] || '' };
+    return { versionName: /versionName=(.*)/.exec(output)?.[1]?.trim() || '', versionCode: /versionCode=(\d+)/.exec(output)?.[1] || '', installer: /installerPackageName=([^\s]+)/.exec(output)?.[1] || '', system: /(?:pkgFlags|flags)=\[[^\]\r\n]*\bSYSTEM\b/.test(output) };
   }
   async connect(address) {
     if (typeof address !== 'string' || !/^(?:[a-zA-Z0-9.-]+|\[[a-fA-F0-9:]+\]):\d{1,5}$/.test(address) || Number(address.split(':').at(-1)) > 65535 || Number(address.split(':').at(-1)) < 1) throw new DeviceError('请输入有效地址，例如 127.0.0.1:5555');

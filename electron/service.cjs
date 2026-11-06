@@ -6,6 +6,9 @@ const { apkInfo, inspectPackage, chooseApks, writeXapk, hashFile } = require('./
 const { readLabels } = require('./labels.cjs');
 const { Ios, isIos } = require('./ios.cjs');
 const { inspectIpa, compareVersions } = require('./ipa.cjs');
+const { selectVariant } = require('./apks.cjs');
+const { ACTIONS, validateAction, operateApp } = require('./app-actions.cjs');
+const { collectDiagnostics, writeDiagnostics } = require('./diagnostics.cjs');
 const APP_VERSION = require('../package.json').version;
 const themePalettes = require('../assets/themes.json');
 
@@ -91,6 +94,21 @@ class Service {
     } finally { this.busy = false; }
   }
   async saveHistory() { await fsp.writeFile(this.historyFile, JSON.stringify(this.history, null, 2)); }
+  async appAction(options) {
+    validateAction(options);
+    if (this.reading) throw new DeviceError('正在读取应用信息，请稍后操作。');
+    return this.task('app-action', `${ACTIONS[options.action]} · ${options.packageName}`, options.serial, report => operateApp(this, options, report));
+  }
+  async exportDiagnostics({ file, serial = '', runtime = {} }) {
+    if (this.reading) throw new DeviceError('正在读取安装包或应用信息，请稍后导出诊断包。');
+    return this.task('diagnostics', '诊断包', '', async report => {
+      report('收集工具与连接状态', 15);
+      const data = await collectDiagnostics(this, { serial, version: APP_VERSION, runtime });
+      report('遮盖敏感信息并生成诊断包', 80);
+      const size = await writeDiagnostics(file, data);
+      return { message: '诊断包已保存，分享前可先检查内容', file, size };
+    });
+  }
   async packages(serial, includeSystem = false) {
     if (isIos(serial)) return this.ios.packages(serial, includeSystem);
     const apps = await this.adb.packages(serial, includeSystem);
@@ -195,7 +213,7 @@ class Service {
     this.preview = null;
     const parsed = path.extname(file).toLowerCase() === '.ipa' ? await inspectIpa(file) : { ...await inspectPackage(file, this.tempRoot), platform: 'android' };
     this.preview = { ...parsed, token: cryptoToken(), sourceStat: await fsp.stat(file) };
-    const { apks, obbs, manifest, tempDir, sourceStat, ...publicInfo } = this.preview;
+    const { apks, obbs, manifest, variants, tempDir, sourceStat, ...publicInfo } = this.preview;
     return publicInfo;
     } finally { this.reading--; }
   }
@@ -208,11 +226,13 @@ class Service {
       if (stat.size !== pack.sourceStat.size || stat.mtimeMs !== pack.sourceStat.mtimeMs) throw new DeviceError('安装包已发生变化，请重新选择文件。');
       if (isIos(serial)) return this.installIpa(serial, pack, report);
       const device = await this.adb.info(serial);
-      const { selected, skipped } = chooseApks(pack.apks, device);
+      const variantApks = selectVariant(pack, device);
+      const { selected } = chooseApks(variantApks, device);
+      const skipped = pack.apks.length - selected.length;
       report('检查设备已有版本', 10);
       const existing = await this.adb.packageInfo(serial, pack.packageName);
       if (existing.versionCode && pack.versionCode && BigInt(existing.versionCode) > BigInt(pack.versionCode)) throw new DeviceError(`设备已有更高版本 ${existing.versionName}，已停止降级安装。`);
-      report(`正在安装 ${selected.length} 个 APK${skipped ? `，跳过 ${skipped} 个不兼容架构包` : ''}。请留意设备上的安装确认。`, 25);
+      report(`正在安装 ${selected.length} 个 APK${skipped ? `，跳过 ${skipped} 个未匹配文件` : ''}。请留意设备上的安装确认。`, 25);
       const output = await this.adb.run(selected.length > 1 ? ['install-multiple', '-r', ...selected.map(v => v.file)] : ['install', '-r', selected[0].file], { serial, timeout: 600000 });
       if (!/Success/.test(output)) throw new DeviceError('设备未返回明确的安装成功结果。', output);
       report('核对已安装版本与拆分包', 80);

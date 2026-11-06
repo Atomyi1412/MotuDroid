@@ -48,6 +48,8 @@ jobs:
         run: npm run build
       - name: Check update dialog rendering
         run: node scripts/check-update-ui.mjs
+      - name: Check management UI in isolated Electron window
+        run: node scripts/check-management-ui.cjs
       - name: Prepare Android tools
         run: node scripts/fetch-tools.mjs ${{ matrix.platform }}
       - name: Prepare iOS tools
