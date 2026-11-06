@@ -12,6 +12,23 @@ InstallDir "$LOCALAPPDATA\Programs\MotuDroid"
 RequestExecutionLevel user
 SilentInstall silent
 Function .onInit
+  !ifndef REAL_DIRECTORY_PROBE
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} "$0" "/CREATE-SHORTCUT" $1
+    ${IfNot} ${Errors}
+      ReadEnvStr $0 "MOTUDROID_TEST_SHORTCUT"
+      ReadEnvStr $1 "MOTUDROID_TEST_TARGET"
+      ClearErrors
+      CreateShortCut "$0" "$1"
+      ${If} ${Errors}
+        SetErrorLevel 2
+      ${Else}
+        SetErrorLevel 0
+      ${EndIf}
+      Quit
+    ${EndIf}
+  !endif
   Call ResolveMotuDroidInstallDirectory
   FileOpen $0 "${REPORT}" w
   FileWriteUTF16LE /BOM $0 "$INSTDIR"

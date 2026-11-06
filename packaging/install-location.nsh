@@ -16,6 +16,7 @@
   !ifdef MOTUDROID_INSTALL_LOCATION_TRACE
     Push $9
     FileOpen $9 "${MOTUDROID_INSTALL_LOCATION_TRACE}" a
+    FileSeek $9 0 END
     FileWriteUTF16LE $9 "${message}$\r$\n"
     FileClose $9
     Pop $9

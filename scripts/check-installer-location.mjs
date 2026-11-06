@@ -21,9 +21,9 @@ const shortcut = path.join(work, 'desktop', 'MotuDroid.lnk');
 const commonShortcut = path.join(work, 'common-desktop', 'MotuDroid.lnk');
 const defaultDirectory = path.join(process.env.LOCALAPPDATA, 'Programs', 'MotuDroid');
 
-function run(file, args, { allowFailure = false } = {}) {
+function run(file, args, { allowFailure = false, env = process.env } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { windowsHide: true, shell: false, windowsVerbatimArguments: file.endsWith('.exe') && file === executable });
+    const child = spawn(file, args, { env, windowsHide: true, shell: false, windowsVerbatimArguments: file.endsWith('.exe') && file === executable });
     let output = '';
     child.stdout.on('data', value => { output += value; }); child.stderr.on('data', value => { output += value; });
     const timeout = setTimeout(() => { child.kill(); reject(new Error('Timed out: ' + file)); }, 30000);
@@ -44,9 +44,10 @@ async function appDirectory(name) {
   return directory;
 }
 async function createShortcut(file, target) {
-  const script = path.join(work, 'create-shortcut.ps1');
-  await fs.writeFile(script, 'param([string]$ShortcutPath,[string]$TargetPath)\n$ErrorActionPreference="Stop"\n$shortcutShell=New-Object -ComObject WScript.Shell\n$testShortcut=$shortcutShell.CreateShortcut($ShortcutPath)\n$testShortcut.TargetPath=$TargetPath\n$testShortcut.Save()\n$readback=$shortcutShell.CreateShortcut($ShortcutPath)\nif($readback.TargetPath -ne $TargetPath){throw "Shortcut fixture target mismatch: $($readback.TargetPath)"}\n');
-  await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, file, target]);
+  // Match the production installer and preserve Unicode on every Windows locale.
+  // WScript.Shell.TargetPath can reject Chinese paths on English CI machines.
+  await run(executable, ['/S', '/CREATE-SHORTCUT'], { env: { ...process.env, MOTUDROID_TEST_SHORTCUT: file, MOTUDROID_TEST_TARGET: target } });
+  await fs.access(file);
 }
 async function compile(output, realProbe = false) {
   const args = ['/V2', `/DTEST_ROOT=${work}`, `/DTEST_REGKEY=${registryKey}`, `/DOUTPUT=${output}`, `/DREPORT=${report}`, `/DMOTUDROID_INSTALL_LOCATION_TRACE=${trace}`];
