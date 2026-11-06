@@ -4,7 +4,7 @@ Windows 与 macOS 桌面工具，用来导出安卓手机、安卓模拟器上�
 
 ## Windows 使用
 
-1. 推荐运行 `MotuDroid-1.3.0-Windows-x64-Setup.exe`，选择安装目录；也可完整解压 `MotuDroid-1.3.0-Windows-x64.zip` 使用免安装版本。
+1. 推荐运行 `MotuDroid-1.3.0-Windows-x64-Setup.exe`，选择安装目录；也可完整解压 `MotuDroid-1.3.1-Windows-x64.zip` 使用免安装版本。
 2. 双击解压目录中的 `MotuDroid.exe`。请保留同目录其他文件，不要只复制 EXE。
 3. 手机开启开发者选项和 USB 调试，连接电脑，在手机上允许调试；模拟器先启动。
 4. 在顶部左侧选择目标设备。多台设备同时连接时请核对设备名称与序列号。右侧“打开安装包”支持 APK / XAPK / IPA。
