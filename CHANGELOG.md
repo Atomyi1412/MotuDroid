@@ -1,5 +1,11 @@
 # 更新日志
 
+## 1.3.3
+
+- 修复 Windows 更新安装器覆盖旧版 `AdbWinApi.dll` 时因旧进程未完全退出而失败的问题。
+- 安装器会等待 MotuDroid 进程释放文件，超时后给出明确提示。
+- 修复 Windows 安装器完成页中文字符显示乱码的问题。
+
 ## 1.3.2
 
 - 后续发行只支持 Windows x64 和 macOS Apple Silicon（arm64）。

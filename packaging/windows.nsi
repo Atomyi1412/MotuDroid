@@ -1,7 +1,10 @@
+﻿#pragma codepage utf-8
 Unicode true
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
+!include "StrFunc.nsh"
+${StrStr}
 Name "MotuDroid"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\MotuDroid"
@@ -31,6 +34,28 @@ Function .onInit
   ${IfNot} ${Errors}
     StrCpy $TestMode "1"
   ${EndIf}
+  Call WaitForMotuDroid
+FunctionEnd
+
+Function WaitForMotuDroid
+  ; The updater starts NSIS before the old Electron process has fully released
+  ; AdbWinApi.dll. Wait briefly so the installer can replace the portable folder.
+  StrCpy $R2 "0"
+wait_for_exit:
+  nsExec::ExecToStack '"$SYSDIR\tasklist.exe" /FI "IMAGENAME eq MotuDroid.exe" /NH'
+  Pop $R0
+  Pop $R1
+  ${StrStr} $R3 $R1 "MotuDroid.exe"
+  ${If} $R3 == ""
+    Return
+  ${EndIf}
+  IntOp $R2 $R2 + 1
+  ${If} $R2 >= 120
+    MessageBox MB_ICONSTOP "MotuDroid 仍在运行，无法覆盖旧文件。请先关闭 MotuDroid 后重新运行安装程序。"
+    Abort
+  ${EndIf}
+  Sleep 250
+  Goto wait_for_exit
 FunctionEnd
 Section "MotuDroid"
   SetOutPath "$INSTDIR"

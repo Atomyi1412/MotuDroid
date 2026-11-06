@@ -1,7 +1,6 @@
-MotuDroid 1.3.2 是 Apple Silicon 优先的测试版。
+MotuDroid 1.3.3 修复 Windows 更新安装问题。
 
-- 保留 Windows x64 和 macOS arm64 安装包。
-- 后续版本不再构建或发布 Intel Mac（x64）安装包。
-- 延续 1.3.1 的设备工具栏文字精简和排版优化。
-
-本版本用于测试 Windows 与 Apple Silicon Mac 安装包，以及自动更新流程。
+- 安装器覆盖当前目录前会等待旧版 MotuDroid 退出，避免 AdbWinApi.dll 被占用。
+- 等待超时会提示先关闭软件后重新运行安装程序。
+- 修复安装器完成页中文按钮和提示的编码显示。
+- 继续支持 Windows x64 和 macOS Apple Silicon（arm64），不提供 Intel Mac 包。
