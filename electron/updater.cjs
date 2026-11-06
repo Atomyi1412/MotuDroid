@@ -15,7 +15,7 @@ function version(value) {
 function compare(a, b) { const left = version(a), right = version(b); for (let i = 0; i < 3; i++) if (left[i] !== right[i]) return left[i] > right[i] ? 1 : -1; return 0; }
 function platformKey(platform, arch) {
   const key = `${platform}-${arch}`;
-  if (!['win32-x64', 'darwin-arm64', 'darwin-x64'].includes(key)) throw new Error('当前系统架构尚不支持自动更新。');
+  if (!['win32-x64', 'darwin-arm64'].includes(key)) throw new Error('当前系统架构尚不支持自动更新。');
   return key;
 }
 function trustedUrl(value, type = 'asset', releaseVersion) {

@@ -12,6 +12,7 @@ import yazl from 'yazl';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [platform = process.platform, arch = process.arch] = process.argv.slice(2);
 if (!['win32', 'darwin'].includes(platform) || !['x64', 'arm64'].includes(arch)) throw new Error('Unsupported target');
+if (platform === 'darwin' && arch !== 'arm64') throw new Error('Intel Mac (x64) is not supported; use Apple Silicon (arm64).');
 const packageInfo = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
 const runtime = JSON.parse(await fs.readFile(path.join(root, 'node_modules', 'electron', 'package.json'), 'utf8')).version;
 const stage = path.join(root, '.build', `package-${platform}-${arch}-${packageInfo.version}`);

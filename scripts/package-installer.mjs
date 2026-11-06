@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 const root = process.cwd(), version = JSON.parse(await fs.readFile('package.json', 'utf8')).version;
 const [platform = process.platform, arch = process.arch] = process.argv.slice(2);
+if (platform === 'darwin' && arch !== 'arm64') throw new Error('Intel Mac (x64) is not supported; use Apple Silicon (arm64).');
 async function run(command, args) {
   await new Promise((resolve, reject) => { const child = spawn(command, args, { stdio: 'inherit', shell: false }); child.on('error', reject); child.on('exit', code => code === 0 ? resolve() : reject(new Error(`${command} exited ${code}`))); });
 }

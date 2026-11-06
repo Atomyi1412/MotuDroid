@@ -8,10 +8,10 @@ const { Service } = require('../electron/service.cjs');
 const payload = Buffer.from('verified installer fixture');
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 function manifest(overrides = {}) {
-  const data = { schema: 1, version: '1.3.0', mandatory: false, publishedAtUtc: '2026-11-05T08:00:00Z', releaseNotesUrl: `https://github.com/${REPOSITORY}/releases/tag/v1.3.0`, releaseNotes: ['更新说明 <b>只作为文本</b>'], assets: {} };
-  for (const [target, suffix] of [['win32-x64', 'Windows-x64-Setup.exe'], ['darwin-arm64', 'macOS-arm64.dmg'], ['darwin-x64', 'macOS-x64.dmg']]) {
-    const fileName = `MotuDroid-1.3.0-${suffix}`;
-    data.assets[target] = { target, fileName, sha256: sha(payload), size: payload.length, url: `https://github.com/${REPOSITORY}/releases/download/v1.3.0/${fileName}` };
+  const data = { schema: 1, version: '1.3.2', mandatory: false, publishedAtUtc: '2026-11-05T08:00:00Z', releaseNotesUrl: `https://github.com/${REPOSITORY}/releases/tag/v1.3.2`, releaseNotes: ['更新说明 <b>只作为文本</b>'], assets: {} };
+  for (const [target, suffix] of [['win32-x64', 'Windows-x64-Setup.exe'], ['darwin-arm64', 'macOS-arm64.dmg']]) {
+    const fileName = `MotuDroid-1.3.2-${suffix}`;
+    data.assets[target] = { target, fileName, sha256: sha(payload), size: payload.length, url: `https://github.com/${REPOSITORY}/releases/download/v1.3.2/${fileName}` };
   }
   return Object.assign(data, overrides);
 }
@@ -29,14 +29,14 @@ const checkDownload = async updater => { assert.equal((await updater.check()).ph
 test('version comparison is numeric, rejects malformed versions and unsupported architectures', () => {
   assert.equal(compare('1.10.0', 'v1.9.9'), 1); assert.equal(compare('1.2.1', '1.2.1'), 0); assert.equal(compare('1.0.9', '1.1.0'), -1);
   for (const version of ['1.2', '01.2.3', '-1.2.3', '1.2.3-beta', '1.2.9007199254740992']) assert.throws(() => compare(version, '1.0.0'));
-  assert.throws(() => platformKey('win32', 'arm64')); assert.throws(() => platformKey('linux', 'x64'));
+  assert.throws(() => platformKey('win32', 'arm64')); assert.throws(() => platformKey('darwin', 'x64')); assert.throws(() => platformKey('linux', 'x64'));
 });
 test('manifest validates all platforms and rejects untrusted or mismatched metadata', () => {
-  for (const [platform, arch] of [['win32','x64'],['darwin','arm64'],['darwin','x64']]) assert.ok(validateManifest(manifest(), platform, arch).asset);
-  const mutations = [d => d.schema = 2, d => d.version = 'v1.3.0', d => d.mandatory = 'false', d => d.publishedAtUtc = '2026-11-05', d => d.releaseNotes = ['x'.repeat(1001)], d => d.releaseNotes = Array(25).fill('x'), d => d.releaseNotesUrl += '?x=1', d => delete d.assets['win32-x64'], ...[
+  for (const [platform, arch] of [['win32','x64'],['darwin','arm64']]) assert.ok(validateManifest(manifest(), platform, arch).asset);
+  const mutations = [d => d.schema = 2, d => d.version = 'v1.3.2', d => d.mandatory = 'false', d => d.publishedAtUtc = '2026-11-05', d => d.releaseNotes = ['x'.repeat(1001)], d => d.releaseNotes = Array(25).fill('x'), d => d.releaseNotesUrl += '?x=1', d => delete d.assets['win32-x64'], ...[
     ['sha256', 'bad'], ['size', 0], ['size', 2 ** 32], ['target','darwin-x64'], ['fileName','../app.exe'],
     ['url', 'https://evil.example/app.exe'], ['url', `https://github.com/${REPOSITORY}/releases/download/v1.2.1/app.exe`],
-    ['url', `https://user@github.com/${REPOSITORY}/releases/download/v1.3.0/app.exe`]
+    ['url', `https://user@github.com/${REPOSITORY}/releases/download/v1.3.2/app.exe`]
   ].map(([key, value]) => d => d.assets['win32-x64'][key] = value)];
   for (const mutate of mutations) { const data = manifest(); mutate(data); assert.throws(() => validateManifest(data, 'win32', 'x64')); }
 });
@@ -50,13 +50,13 @@ test('redirects allow GitHub asset CDN but reject external destinations before r
 });
 test('startup switch and skipped version persist, while manual checks override both', () => fixture(async ({updater, config}) => {
   config.checkForUpdates = false; assert.equal((await updater.check()).phase, 'idle');
-  assert.equal((await updater.check(true)).phase, 'available'); await updater.dismiss('skip'); assert.equal(config.skippedVersion, '1.3.0');
+  assert.equal((await updater.check(true)).phase, 'available'); await updater.dismiss('skip'); assert.equal(config.skippedVersion, '1.3.2');
   config.checkForUpdates = true; assert.equal((await updater.check()).phase, 'idle'); assert.equal((await updater.check(true)).phase, 'available');
   await updater.dismiss('later'); config.skippedVersion = '1.2.9'; assert.equal((await updater.check()).phase, 'available');
 }));
 test('mandatory release cannot be skipped and same or older versions never prompt', async () => {
-  await fixture(async ({updater, config}) => { config.skippedVersion = '1.3.0'; assert.equal((await updater.check()).phase, 'available'); await assert.rejects(updater.dismiss('skip'), /不能跳过/); }, { fetchImpl: async () => new Response(JSON.stringify(manifest({ mandatory: true }))) });
-  for (const currentVersion of ['1.3.0','1.4.0']) await fixture(async ({updater}) => assert.equal((await updater.check(true)).phase, 'current'), {currentVersion});
+  await fixture(async ({updater, config}) => { config.skippedVersion = '1.3.2'; assert.equal((await updater.check()).phase, 'available'); await assert.rejects(updater.dismiss('skip'), /不能跳过/); }, { fetchImpl: async () => new Response(JSON.stringify(manifest({ mandatory: true }))) });
+  for (const currentVersion of ['1.3.2','1.4.0']) await fixture(async ({updater}) => assert.equal((await updater.check(true)).phase, 'current'), {currentVersion});
 });
 test('device work is protected both before and after asynchronous checking', () => fixture(async ({updater}) => {
   let busy = true; updater.isBusy = () => busy; await assert.rejects(updater.check(), /正在进行/);
@@ -153,8 +153,8 @@ test('NSIS directory parameter stays last and unquoted, including spaces and Chi
 });
 test('update preferences are persistent, validated and retain unrelated settings', () => fixture(async ({dir}) => {
   const options = {resources:path.resolve(__dirname,'..'), dataDir:dir, downloads:dir}; const service = new Service(options);
-  assert.equal(service.getSettings().checkForUpdates,true); await service.saveSettings({theme:'green', checkForUpdates:false, skippedVersion:'1.3.0'});
-  const restored = new Service(options); assert.equal(restored.settings.theme,'green'); assert.equal(restored.settings.checkForUpdates,false); assert.equal(restored.settings.skippedVersion,'1.3.0');
+  assert.equal(service.getSettings().checkForUpdates,true); await service.saveSettings({theme:'green', checkForUpdates:false, skippedVersion:'1.3.2'});
+  const restored = new Service(options); assert.equal(restored.settings.theme,'green'); assert.equal(restored.settings.checkForUpdates,false); assert.equal(restored.settings.skippedVersion,'1.3.2');
   await assert.rejects(restored.saveSettings({checkForUpdates:'false'})); await assert.rejects(restored.saveSettings({skippedVersion:'bad'}));
   restored.busy=true; await restored.saveSettings({checkForUpdates:true}); assert.equal(restored.settings.checkForUpdates,true);
 }));

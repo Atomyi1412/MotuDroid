@@ -4,16 +4,16 @@ Windows 与 macOS 桌面工具，用来导出安卓手机、安卓模拟器上�
 
 ## Windows 使用
 
-1. 推荐运行 `MotuDroid-1.3.0-Windows-x64-Setup.exe`，选择安装目录；也可完整解压 `MotuDroid-1.3.1-Windows-x64.zip` 使用免安装版本。
+1. 推荐运行 `MotuDroid-1.3.0-Windows-x64-Setup.exe`，选择安装目录；也可完整解压 `MotuDroid-1.3.2-Windows-x64.zip` 使用免安装版本。
 2. 双击解压目录中的 `MotuDroid.exe`。请保留同目录其他文件，不要只复制 EXE。
 3. 手机开启开发者选项和 USB 调试，连接电脑，在手机上允许调试；模拟器先启动。
 4. 在顶部左侧选择目标设备。多台设备同时连接时请核对设备名称与序列号。右侧“打开安装包”支持 APK / XAPK / IPA。
 
 ## macOS 使用
 
-推荐下载 DMG，打开后将 MotuDroid 拖到“应用程序”，已有旧版时先退出旧版再替换。也保留 ZIP 和首次启动脚本。选择匹配 CPU 的安装包：Apple Silicon（M1/M2/M3/M4 等）选择 `arm64`，Intel 选择 `x64`。建议 macOS 12 或更新版本。
+推荐下载 DMG，打开后将 MotuDroid 拖到“应用程序”，已有旧版时先退出旧版再替换。也保留 ZIP 和首次启动脚本。选择匹配 CPU 的安装包：Apple Silicon（M1/M2/M3/M4 等）选择 `arm64`。Intel Mac 暂不提供发行包。建议 macOS 12 或更新版本。
 
-包含完整 Electron、Mac ADB 与同时支持 Apple Silicon / Intel 的 go-ios。GitHub Actions 配置了两种 Mac 架构的构建与原生 iOS 工具启动检查；这些检查不替代 Mac 桌面与真机 USB 验收。发行包未使用 Apple Developer ID 签名或公证。
+包含完整 Electron、Mac ADB 与通用 go-ios。GitHub Actions 只构建 Apple Silicon，并运行原生 iOS 工具启动检查；这些检查不替代 Mac 桌面与真机 USB 验收。发行包未使用 Apple Developer ID 签名或公证。
 
 1. 解压对应 ZIP，把整个解压文件夹放到可写目录。
 2. 首次运行同目录的 `首次启动.command`，为本机副本完成 ad-hoc 本地签名并打开应用。该脚本只为 MotuDroid.app、内置 ADB 与 go-ios 签名，不需要管理员密码，不修改 Gatekeeper 或系统安全设置。
@@ -117,7 +117,7 @@ npm run package:mac:x64
 
 ## GitHub 构建
 
-仓库的 `.github/workflows/build.yml` 在推送 main、推送 v 开头的版本标签或手动运行时，分别在 Windows、Mac Apple Silicon、Mac Intel runner 上测试并打包。Actions 中可下载三份 ZIP；聚合任务生成源码包与 SHA-256 校验文件。推送版本标签时创建对应 GitHub Release。未配置 Windows 代码签名或 Apple Developer ID 签名、公证。
+仓库的 `.github/workflows/build.yml` 在推送 main、推送 v 开头的版本标签或手动运行时，分别在 Windows 和 Mac Apple Silicon runner 上测试并打包，不再支持 Intel Mac。Actions 中可下载两份 ZIP；聚合任务生成源码包与 SHA-256 校验文件。推送版本标签时创建对应 GitHub Release。未配置 Windows 代码签名或 Apple Developer ID 签名、公证。
 
 应用配置与最近 50 条操作记录存于当前用户的 MotuDroid 应用数据目录。临时 APK 在详情读取和导出结束时清理，XAPK 安装预览的解包文件在更换文件时清理。退出后下一次启动会清理上次遗留临时文件。
 
