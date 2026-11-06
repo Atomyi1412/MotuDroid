@@ -12,6 +12,16 @@
 !define MOTUDROID_DESKTOP_SHORTCUT "$DESKTOP\MotuDroid.lnk"
 !endif
 
+!macro MotuDroidLocationTrace message
+  !ifdef MOTUDROID_INSTALL_LOCATION_TRACE
+    Push $9
+    FileOpen $9 "${MOTUDROID_INSTALL_LOCATION_TRACE}" a
+    FileWriteUTF16LE $9 "${message}$\r$\n"
+    FileClose $9
+    Pop $9
+  !endif
+!macroend
+
 Function ValidateMotuDroidDirectory
   Exch $0
   Push $1
@@ -38,14 +48,19 @@ Function ReadMotuDroidShortcutDirectory
   StrCpy $4 ""
   ; Read the Unicode target directly; never execute a shortcut or PowerShell.
   System::Call 'ole32::CoInitialize(p 0) i .r6'
+  !insertmacro MotuDroidLocationTrace "Shortcut: $0; CoInitialize: $6"
   !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLinkW} r1 ".r2"
+  !insertmacro MotuDroidLocationTrace "CoCreateInstance: $2"
   ${If} $2 = 0
     StrCpy $3 0
     ${IUnknown::QueryInterface} $1 '("${IID_IPersistFile}",.r3).r2'
+    !insertmacro MotuDroidLocationTrace "QueryInterface: $2"
     ${If} $2 = 0
       ${IPersistFile::Load} $3 '(r0,${STGM_READ}).r2'
+      !insertmacro MotuDroidLocationTrace "Load: $2"
       ${If} $2 = 0
         ${IShellLink::GetPath} $1 '(.r4,${NSIS_MAX_STRLEN},0,4).r2'
+        !insertmacro MotuDroidLocationTrace "GetPath: $2; target: $4"
         ${If} $2 = 0
           ExpandEnvStrings $4 "$4"
           ${GetFileName} "$4" $5

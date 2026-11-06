@@ -15,6 +15,7 @@ const registryKey = 'Software\\MotuDroidInstallerTests\\' + crypto.randomUUID();
 const fullKey = 'HKCU\\' + registryKey;
 const compiler = process.env.NSIS_EXE || 'C:\\Program Files (x86)\\NSIS\\makensis.exe';
 const report = path.join(work, 'selected-directory.txt');
+const trace = path.join(work, 'resolver-trace.txt');
 const executable = path.join(work, 'directory-test.exe');
 const shortcut = path.join(work, 'desktop', 'MotuDroid.lnk');
 const commonShortcut = path.join(work, 'common-desktop', 'MotuDroid.lnk');
@@ -44,11 +45,11 @@ async function appDirectory(name) {
 }
 async function createShortcut(file, target) {
   const script = path.join(work, 'create-shortcut.ps1');
-  await fs.writeFile(script, 'param([string]$ShortcutPath,[string]$TargetPath)\n$shortcutShell=New-Object -ComObject WScript.Shell\n$testShortcut=$shortcutShell.CreateShortcut($ShortcutPath)\n$testShortcut.TargetPath=$TargetPath\n$testShortcut.Save()\n');
+  await fs.writeFile(script, 'param([string]$ShortcutPath,[string]$TargetPath)\n$ErrorActionPreference="Stop"\n$shortcutShell=New-Object -ComObject WScript.Shell\n$testShortcut=$shortcutShell.CreateShortcut($ShortcutPath)\n$testShortcut.TargetPath=$TargetPath\n$testShortcut.Save()\n$readback=$shortcutShell.CreateShortcut($ShortcutPath)\nif($readback.TargetPath -ne $TargetPath){throw "Shortcut fixture target mismatch: $($readback.TargetPath)"}\n');
   await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, file, target]);
 }
 async function compile(output, realProbe = false) {
-  const args = ['/V2', `/DTEST_ROOT=${work}`, `/DTEST_REGKEY=${registryKey}`, `/DOUTPUT=${output}`, `/DREPORT=${report}`];
+  const args = ['/V2', `/DTEST_ROOT=${work}`, `/DTEST_REGKEY=${registryKey}`, `/DOUTPUT=${output}`, `/DREPORT=${report}`, `/DMOTUDROID_INSTALL_LOCATION_TRACE=${trace}`];
   if (realProbe) args.push('/DREAL_DIRECTORY_PROBE');
   args.push(path.join(root, 'packaging', 'tests', 'install-location.nsi'));
   await run(compiler, args);
@@ -118,4 +119,7 @@ try {
   }
   await fs.writeFile(path.join(work, 'passed.txt'), 'Production NSIS directory resolver checks passed.\n');
   console.log('Evidence:', work);
+} catch (error) {
+  console.error('Native resolver trace:', await fs.readFile(trace, 'utf16le').catch(() => 'unavailable'));
+  throw error;
 } finally { await clearRegistration(); }
