@@ -50,6 +50,8 @@ jobs:
         run: node scripts/check-update-ui.mjs
       - name: Check management UI in isolated Electron window
         run: node scripts/check-management-ui.cjs
+      - name: Check device toolbar interactions and layout
+        run: node scripts/check-device-toolbar-ui.cjs
       - name: Prepare Android tools
         run: node scripts/fetch-tools.mjs ${{ matrix.platform }}
       - name: Prepare iOS tools
@@ -63,6 +65,9 @@ jobs:
         run: choco install nsis --yes --no-progress
       - name: Build platform installer
         run: node scripts/package-installer.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+      - name: Test Windows installer directory detection
+        if: runner.os == 'Windows'
+        run: node scripts/check-installer-location.mjs
       - name: Test Windows installer in isolated directory
         if: runner.os == 'Windows'
         run: node scripts/test-installer.mjs

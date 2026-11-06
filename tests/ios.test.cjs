@@ -58,6 +58,45 @@ test('untrusted iOS devices stay visible with an authorization message', async (
   ios.run = async args => { if (args[0] === 'list') return JSON.stringify({ deviceList: [serial.slice(4)] }); throw new Error('请信任此电脑'); };
   const [device] = await ios.devices(); assert.equal(device.state, 'unauthorized'); assert.equal(device.connectionMessage, '请信任此电脑');
 });
+
+test('detailed iOS discovery preserves real transport and merges duplicate USB/network entries', async () => {
+  const ios = new Ios({ resources: '.' });
+  let infoCalls = 0;
+  ios.run = async args => {
+    if (args[0] === 'list') {
+      assert.deepEqual(args, ['list', '--details']);
+      return JSON.stringify({ deviceList: [
+        { Udid: serial.slice(4), ConnectionType: 'Network' },
+        { Udid: serial.slice(4), ConnectionType: 'USB' },
+        { Udid: serial.slice(4), ConnectionType: 'Network' },
+        { Udid: '00008110-000A12345678902E', ConnectionType: 'Network' },
+      ] });
+    }
+    infoCalls++;
+    return JSON.stringify({ DeviceName: 'iPad', ProductVersion: '27.0' });
+  };
+  const devices = await ios.devices();
+  assert.equal(infoCalls, 2); assert.equal(devices.length, 2);
+  assert.equal(devices[0].connectionType, 'USB'); assert.equal(devices[1].connectionType, 'Network');
+  assert.ok(devices.every(device => device.state === 'device'));
+});
+
+test('unknown iOS transport remains unknown and malformed detailed IDs are rejected', async () => {
+  const ios = new Ios({ resources: '.' });
+  let entries = [serial.slice(4)], denied = false;
+  ios.run = async args => {
+    if (args[0] === 'list') return JSON.stringify({ deviceList: entries });
+    if (denied) throw new Error('请信任此电脑');
+    return JSON.stringify({ DeviceName: 'iPad' });
+  };
+  assert.equal((await ios.devices())[0].connectionType, '');
+  entries = [{ Udid: serial.slice(4), ConnectionType: 'Network' }]; denied = true;
+  const [device] = await ios.devices();
+  assert.equal(device.state, 'unauthorized'); assert.equal(device.connectionType, 'Network');
+  for (const entry of [null, {}, { Udid: '--all' }]) {
+    entries = [entry]; await assert.rejects(ios.devices(), /标识无效|列表格式无效/);
+  }
+});
 test('iOS app information never presents an export capability or invented size', () => {
   const info = appInfo({ CFBundleIdentifier: 'com.example.ios', CFBundleShortVersionString: '1.2', CFBundleVersion: '42', CFBundleDisplayName: '应用' });
   assert.equal(info.canExport, false); assert.equal(info.size, null); assert.equal(info.googlePlay, false); assert.equal(info.label, '应用');

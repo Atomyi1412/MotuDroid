@@ -1,0 +1,41 @@
+.shell .toolbar{height:86px;padding:0 22px;gap:18px}
+.device-toolbar{position:relative;display:flex;align-items:center;gap:22px;min-width:0;flex-shrink:1}
+.device-picker{position:relative;min-width:0;border-radius:7px;color:var(--text)}
+.device-picker:hover:not(.disabled){background:var(--surface-alt)}
+.device-picker:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.device-picker-display{display:flex;align-items:center;gap:13px;min-width:0;padding:7px 5px 7px 0}
+.device-symbol{display:grid;place-items:center;flex-shrink:0;width:44px;height:48px;color:var(--accent);background:var(--accent-light);border:1px solid var(--selected-border);border-radius:12px}
+.device-identity{display:flex;min-width:0;flex-direction:column;gap:4px}
+.device-title-line{display:flex;align-items:center;gap:13px;min-width:0;line-height:1.5}
+.device-title-line strong{display:block;min-width:0;max-width:195px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:600;letter-spacing:.1px}
+.device-state{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:400;white-space:nowrap;color:var(--muted)}
+.device-state i{height:6px;width:6px;border-radius:50%;background:currentColor}
+.device-state.ready{color:var(--accent-dark)}
+.device-state.waiting{color:var(--warning-text)}
+.device-chevron{margin-left:7px;color:var(--secondary)}
+.device-picker.disabled .device-chevron{opacity:.45}
+.device-meta{display:flex;align-items:center;gap:9px;min-width:0;font-size:13px;font-weight:400;line-height:1.5;color:var(--secondary);white-space:nowrap}
+.device-meta-dot{opacity:.65}
+.device-hint{overflow:hidden;text-overflow:ellipsis}
+.device-picker-select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:15px;color:var(--text);background:var(--surface)}
+.device-picker-select:disabled{cursor:default}
+.device-tools{display:flex;align-items:center;gap:5px;padding-left:18px;border-left:1px solid var(--border-soft);flex-shrink:0}
+.device-detail-toggle{display:flex;align-items:center;justify-content:center;padding:7px 8px;font-size:13px;background:transparent;color:var(--accent-dark);border-radius:6px;white-space:nowrap}
+.device-detail-toggle:hover:not(:disabled),.device-detail-toggle[aria-expanded=true],.device-icon-button:hover:not(:disabled){background:var(--hover)}
+.device-tool-divider{width:1px;height:14px;background:var(--border-soft);margin:0 4px}
+.device-icon-button{display:grid;place-items:center;width:34px;height:34px;border-radius:6px;background:transparent;color:var(--secondary)}
+.device-details-popover{position:absolute;top:calc(100% + 10px);left:55px;z-index:50;width:340px;max-width:calc(100vw - 48px);max-height:calc(100vh - 170px);overflow:auto;padding:17px 18px 18px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px var(--shadow);color:var(--text)}
+.device-details-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px}
+.device-details-heading h3{font-size:15px;font-weight:600}
+.device-details-close{display:grid;place-items:center;width:25px;height:25px;border-radius:4px;padding:2px;background:transparent;color:var(--muted)}
+.device-details-close:hover{background:var(--hover)}
+.device-details-popover dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 25px;margin:0}
+.device-details-popover dl div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.device-details-popover dt,.device-full-serial>span{font-size:12px;color:var(--secondary)}
+.device-details-popover dd{margin:0;font-size:14px;font-weight:500;overflow-wrap:anywhere;user-select:text}
+.device-full-serial{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border-soft);margin-top:16px;padding-top:13px}
+.device-full-serial code{font-family:"Cascadia Mono",Consolas,monospace;font-size:12px;color:var(--text);overflow-wrap:anywhere;user-select:text}
+.device-connection-hint{font-size:13px;line-height:1.8;color:var(--secondary);margin-top:14px;overflow-wrap:anywhere}
+.device-detail-toggle:focus-visible,.device-icon-button:focus-visible,.device-details-close:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:1200px){.shell .toolbar{gap:14px;padding:0 18px}.device-toolbar{gap:16px}.device-title-line{gap:9px}.device-title-line strong{max-width:170px}.device-tools{padding-left:12px}}
+@media(max-width:1080px){.shell .toolbar{gap:12px;padding:0 14px}.device-toolbar{gap:12px}.device-title-line strong{max-width:140px}.device-picker-display{gap:11px}.device-tools{padding-left:10px}}

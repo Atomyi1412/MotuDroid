@@ -83,7 +83,7 @@ if (!process.versions.electron) {
     assert.ok((await js("document.querySelector('.install-panel').textContent")).includes('2 个变体')); await shot('apks-preview');
     await click('应用详情'); await click('卸载'); await click('确认卸载'); await until("document.querySelector('.app-row') === null");
     removed = false; ios = true; await aria('刷新设备列表');
-    await until("document.querySelector('.device-specs').textContent.includes('Apple')");
+    await until("document.querySelector('.device-toolbar').dataset.platform === 'ios'");
     await aria('刷新应用列表'); await until("document.querySelector('.app-row') !== null"); await js("document.querySelector('.app-row').click()");
     await until("document.querySelector('.app-actions') !== null");
     assert.ok(!(await js("document.querySelector('.app-action-buttons').textContent")).includes('清除数据'));

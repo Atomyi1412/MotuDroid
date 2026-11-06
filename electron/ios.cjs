@@ -65,12 +65,22 @@ class Ios {
     return { platform: 'ios', model: data.DeviceName || data.ProductType || 'iPhone / iPad', productType: data.ProductType || '', manufacturer: 'Apple', os: data.ProductVersion || '', android: '', sdk: 0, abis: data.CPUArchitecture ? [data.CPUArchitecture] : [], canExport: false };
   }
   async devices() {
-    const data = parseJson(await this.run(['list'], { timeout: 8000 }));
+    const data = parseJson(await this.run(['list', '--details'], { timeout: 8000 }));
     if (!Array.isArray(data.deviceList)) throw new DeviceError('iOS 设备列表格式无效。');
-    const rows = await Promise.all([...new Set(data.deviceList)].map(async value => {
-      const serial = `ios:${value}`; udid(serial);
-      try { const info = await this.info(serial); return { serial, platform: 'ios', state: 'device', model: info.model, emulator: false, canExport: false }; }
-      catch (error) { return { serial, platform: 'ios', state: 'unauthorized', model: 'iPhone / iPad', emulator: false, canExport: false, connectionMessage: error.message }; }
+    const connections = new Map();
+    for (const value of data.deviceList) {
+      // Detailed go-ios output includes transport; tolerate the older string list.
+      const id = typeof value === 'string' ? value : value?.Udid;
+      if (typeof id !== 'string') throw new DeviceError('iOS 设备列表格式无效。');
+      udid(`ios:${id}`);
+      const connectionType = typeof value?.ConnectionType === 'string' ? value.ConnectionType : '';
+      if (!connections.has(id) || connectionType === 'USB') connections.set(id, connectionType);
+    }
+    const rows = await Promise.all([...connections].map(async ([id, connectionType]) => {
+      const serial = `ios:${id}`;
+      const device = { serial, platform: 'ios', emulator: false, canExport: false, connectionType };
+      try { const info = await this.info(serial); return { ...device, state: 'device', model: info.model }; }
+      catch (error) { return { ...device, state: 'unauthorized', model: 'iPhone / iPad', connectionMessage: error.message }; }
     }));
     this.status = ''; return rows;
   }

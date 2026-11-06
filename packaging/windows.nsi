@@ -10,6 +10,7 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\MotuDroid"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+!include "${__FILEDIR__}\install-location.nsh"
 ShowInstDetails show
 BrandingText "MotuDroid"
 !define MUI_ICON "${ICON}"
@@ -34,6 +35,7 @@ Function .onInit
   ${IfNot} ${Errors}
     StrCpy $TestMode "1"
   ${EndIf}
+  Call ResolveMotuDroidInstallDirectory
   Call WaitForMotuDroid
 FunctionEnd
 
@@ -63,5 +65,6 @@ Section "MotuDroid"
   File /r "${SOURCE}\*.*"
   ${If} $TestMode != "1"
     CreateShortCut "$DESKTOP\MotuDroid.lnk" "$INSTDIR\MotuDroid.exe" "" "$INSTDIR\MotuDroid.exe" 0
+    !insertmacro RememberMotuDroidInstallDirectory
   ${EndIf}
 SectionEnd

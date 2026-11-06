@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ChevronsLeft, ChevronsRight, ArrowDownToLine, ArrowUpFromLine, ArrowRight, ArrowLeftRight, Box, Cable, Check, CheckCircle2, ChevronDown, CircleHelp, Clock3, FileArchive, FileBox, FolderOpen, HardDrive, History, Info, Layers3, Loader2, Monitor, Package, Plug, RefreshCw, Search, Settings2, ShieldCheck, Smartphone, TriangleAlert, Upload, Usb, X } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, ArrowDownToLine, ArrowUpFromLine, ArrowRight, ArrowLeftRight, Box, Cable, Check, CheckCircle2, ChevronDown, CircleHelp, Clock3, FileArchive, FileBox, FolderOpen, HardDrive, History, Info, Layers3, Loader2, Package, Plug, RefreshCw, Search, Settings2, ShieldCheck, TriangleAlert, Upload, Usb, X } from 'lucide-react';
 import './styles.css';
 import packageMeta from '../package.json';
 import brandLogo from '../assets/brand-icon.png';
@@ -14,9 +14,8 @@ import { CleanupDialog } from './CleanupDialog';
 import { UpdateDialog, type UpdateState } from './UpdateDialog';
 import { AppActions, AppActionDialog, type AppAction, type ActionTarget } from './AppActions';
 import { DiagnosticsDialog } from './DiagnosticsDialog';
+import { DeviceToolbar, type Device, type DeviceInfo } from './DeviceToolbar';
 
-type Device = { serial: string; state: string; model: string; emulator: boolean; aliases?: string[]; platform?: 'android' | 'ios'; connectionMessage?: string };
-type DeviceInfo = { model: string; manufacturer: string; android: string; sdk: number; abis: string[]; os?: string; productType?: string };
 type InstalledApp = { packageName: string; versionCode: string; installer: string; googlePlay: boolean; label?: string; icon?: string };
 type Detail = InstalledApp & { versionName: string; splitCount: number; suggestedType: string; paths: string[]; platform?: string; size?: number; minOS?: string; appType?: string; system?: boolean };
 type Preview = { token: string; source: string; size: number; packageName: string; label: string; icon: string; versionName: string; versionCode: string; minSdk: number; type: string; apkCount: number; obbCount: number; abis: string[]; platform?: string; minOS?: string; signature?: string; variantCount?: number; importNote?: string };
@@ -106,7 +105,7 @@ function App() {
   useEffect(() => {
     let active = true;
     loadApps(); setInfo(null);
-    if (serial && ready) call<DeviceInfo>('device-info', { serial }).then(value => { if (active) setInfo(value); }).catch(e => { if (active) fail(e); });
+    if (serial && ready) call<DeviceInfo>('device-info', { serial }).then(value => { if (active) setInfo({ ...value, serial }); }).catch(e => { if (active) fail(e); });
     return () => { active = false; listGeneration.current++; detailGeneration.current++; };
   }, [serial, ready, system]);
   async function selectApp(item: InstalledApp) {
@@ -199,11 +198,7 @@ function App() {
     </header>
 
     <div className="toolbar" role="toolbar" aria-label="常用操作">
-      <section className="toolbar-device" aria-label="设备">
-        <div className="toolbar-device-summary"><div className="device-state-line"><span className={`pill ${ready ? 'green' : current?.state === 'unauthorized' ? 'amber' : 'gray'}`}>{deviceState}</span></div><div className="device-specs">{info && ready ? <><span>{iosDevice ? 'Apple 设备' : current?.emulator ? '安卓模拟器' : '安卓手机'}</span><span>{iosDevice ? `iOS ${info.os}` : `Android ${info.android}`}</span><span className="device-abi">{info.abis[0]}</span></> : <span title={current?.connectionMessage}>{current?.state === 'unauthorized' ? iosDevice ? '请解锁设备并信任此电脑' : '请在手机上允许 USB 调试' : '自动检测中'}</span>}</div></div>
-        <div className="select-wrap device-select" title={current ? `${current.model} · ${serial}` : '自动检测设备'}><span className="select-device-icon">{current?.emulator ? <Monitor size={18} /> : <Smartphone size={18} />}</span><select aria-label="选择设备" value={serial} disabled={locked} onChange={e => setSerial(e.target.value)}>{!devices.length && <option value="">暂无设备</option>}{devices.map(v => <option key={v.serial} value={v.serial}>{v.model} · {v.serial}{v.state !== 'device' ? ` · ${v.state === 'unauthorized' ? '未授权' : '离线'}` : ''}</option>)}</select><ChevronDown size={14} /></div>
-        <div className="toolbar-device-actions"><button className="icon-button" title="刷新设备列表" aria-label="刷新设备列表" disabled={locked || refreshing} onClick={refreshDevices}><RefreshCw size={17} className={refreshing ? 'spin' : ''} /></button><button className="icon-button" title="手动连接设备" aria-label="手动连接设备" disabled={locked} onClick={openConnection}><Cable size={18} /></button></div>
-      </section>
+      <DeviceToolbar devices={devices} serial={serial} info={info?.serial === serial ? info : null} locked={locked} refreshing={refreshing} onSelect={setSerial} onRefresh={refreshDevices} onConnect={openConnection} />
       <FeedbackNotice task={task} onDismiss={() => setTask(null)} onReveal={file => { void call('reveal', { file }).catch(fail); }} />
       <div className="toolbar-files"><button className="tool-button" disabled={locked} onClick={openPackage}><FolderOpen size={20} /><span>打开安装包</span></button></div>
     </div>
