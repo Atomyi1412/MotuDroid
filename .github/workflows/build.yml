@@ -61,6 +61,9 @@ jobs:
       - name: Test Windows installer file preflight
         if: runner.os == 'Windows'
         run: node scripts/test-installer-preflight.cjs
+      - name: Test bundled ADB process targeting
+        if: runner.os == 'Windows'
+        run: node scripts/test-stop-bundled-adb.cjs
       - name: Prepare Android tools
         run: node scripts/fetch-tools.mjs ${{ matrix.platform }}
       - name: Prepare iOS tools

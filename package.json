@@ -1,6 +1,6 @@
 {
   "name": "motudroid",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "description": "Android 与 iOS 设备安装包工作台",
   "private": true,
   "type": "module",

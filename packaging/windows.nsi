@@ -28,6 +28,32 @@ VIAddVersionKey /LANG=2052 "FileDescription" "MotuDroid 安装与更新"
 VIAddVersionKey /LANG=2052 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${VERSION}"
 Var TestMode
+Function ReleaseBundledAdb
+  System::Call 'kernel32::SetEnvironmentVariableW(w "MOTUDROID_INSTALL_ADB", w "$INSTDIR\resources\vendor\win32\platform-tools\adb.exe") i .r0'
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\stop-bundled-adb.ps1 "${__FILEDIR__}\stop-bundled-adb.ps1"
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\stop-bundled-adb.ps1" detect'
+  Pop $R0
+  Pop $R1
+  ${If} $R0 == 10
+    IfSilent adb_not_released
+    MessageBox MB_ICONQUESTION|MB_YESNO "MotuDroid 自带的 ADB 后台服务仍在运行，正在占用安装文件。$\r$\n$\r$\n是否关闭该后台服务并继续安装？其他使用同一 ADB 服务的工具会暂时断开，之后可重新连接。" IDYES adb_release IDNO adb_not_released
+adb_release:
+    nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\stop-bundled-adb.ps1" stop'
+    Pop $R0
+    Pop $R1
+    ${If} $R0 != 0
+      IfSilent +2
+        MessageBox MB_ICONSTOP "无法关闭 MotuDroid 自带的 ADB 后台服务。请关闭占用该文件的程序后重新运行安装器。$\r$\n$R1"
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
+  ${EndIf}
+  Return
+adb_not_released:
+  SetErrorLevel 2
+  Abort
+FunctionEnd
 Function .onInit
   StrCpy $TestMode "0"
   ${GetParameters} $R0
@@ -63,6 +89,7 @@ FunctionEnd
 Section "MotuDroid"
   ; The app can be restarted while the directory page is open.
   Call WaitForMotuDroid
+  Call ReleaseBundledAdb
   !include "${PROBE_FILE}"
   SetOutPath "$INSTDIR"
   SetOverwrite on
