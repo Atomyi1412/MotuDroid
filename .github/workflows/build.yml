@@ -58,6 +58,9 @@ jobs:
       - name: Test Windows installer directory detection
         if: runner.os == 'Windows'
         run: node scripts/check-installer-location.mjs
+      - name: Test Windows installer file preflight
+        if: runner.os == 'Windows'
+        run: node scripts/test-installer-preflight.cjs
       - name: Prepare Android tools
         run: node scripts/fetch-tools.mjs ${{ matrix.platform }}
       - name: Prepare iOS tools

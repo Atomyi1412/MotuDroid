@@ -11,6 +11,7 @@ InstallDir "$LOCALAPPDATA\Programs\MotuDroid"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 !include "${__FILEDIR__}\install-location.nsh"
+!include "${__FILEDIR__}\install-preflight.nsh"
 ShowInstDetails show
 BrandingText "MotuDroid"
 !define MUI_ICON "${ICON}"
@@ -60,6 +61,9 @@ wait_for_exit:
   Goto wait_for_exit
 FunctionEnd
 Section "MotuDroid"
+  ; The app can be restarted while the directory page is open.
+  Call WaitForMotuDroid
+  !include "${PROBE_FILE}"
   SetOutPath "$INSTDIR"
   SetOverwrite on
   File /r "${SOURCE}\*.*"

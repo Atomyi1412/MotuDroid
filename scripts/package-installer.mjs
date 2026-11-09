@@ -10,8 +10,22 @@ async function run(command, args) {
 if (platform === 'win32' && process.platform === 'win32') {
   const source = path.join(root, 'release', `MotuDroid-${version}-Windows-x64`);
   const output = path.join(root, 'release', `MotuDroid-${version}-Windows-x64-Setup.exe`);
+  const probeFile = path.join(root, '.build', `installer-files-${version}.nsh`);
+  const probes = [];
+  async function scan(directory, relative = '') {
+    for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+      const file = path.join(relative, entry.name);
+      if (entry.isDirectory()) await scan(path.join(directory, entry.name), file);
+      else if (entry.isFile()) {
+        if (/["\r\n]/.test(file)) throw new Error(`Unsupported installer file name: ${file}`);
+        probes.push(`!insertmacro CheckInstallFile "${file.replace(/\$/g, '$$$$')}"`);
+      } else throw new Error(`Unsupported installer entry: ${file}`);
+    }
+  }
+  await scan(source); await fs.mkdir(path.dirname(probeFile), { recursive: true });
+  await fs.writeFile(probeFile, probes.join('\n') + '\n');
   const compiler = process.env.NSIS_EXE || 'C:\\Program Files (x86)\\NSIS\\makensis.exe';
-  await run(compiler, [`/DVERSION=${version}`, `/DSOURCE=${source}`, `/DOUTPUT=${output}`, `/DICON=${path.join(root, 'assets', 'icon.ico')}`, path.join(root, 'packaging', 'windows.nsi')]);
+  await run(compiler, [`/DVERSION=${version}`, `/DSOURCE=${source}`, `/DOUTPUT=${output}`, `/DICON=${path.join(root, 'assets', 'icon.ico')}`, `/DPROBE_FILE=${probeFile}`, path.join(root, 'packaging', 'windows.nsi')]);
 } else if (platform === 'darwin' && process.platform === 'darwin') {
   const stage = path.join(root, '.build', `dmg-${arch}-${version}`); await fs.mkdir(stage, { recursive: true });
   await run('/usr/bin/ditto', ['-x', '-k', path.join(root, 'release', `MotuDroid-${version}-macOS-${arch}.zip`), stage]);

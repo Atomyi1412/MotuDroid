@@ -16,7 +16,19 @@ await install();
 await fs.mkdir(path.join(directory, 'data'), { recursive: true });
 await fs.writeFile(path.join(directory, 'data', 'preserve.json'), '{"preserved":true}');
 await fs.writeFile(path.join(directory, 'preserve.xapk'), 'fixture export');
+const first = path.join(directory, 'MotuDroid-LICENSE.txt');
+await fs.writeFile(first, 'original file before blocked upgrade');
+const ready = path.join(root, '.build', 'installer-lock-ready'); await fs.rm(ready, { force: true });
+const locked = path.join(directory, 'locales', 'zh-CN.pak');
+const lockCode = '$f=[System.IO.File]::Open($env:MOTU_LOCK_FILE,[System.IO.FileMode]::Open,[System.IO.FileAccess]::Read,[System.IO.FileShare]::None); [System.IO.File]::WriteAllText($env:MOTU_LOCK_READY,"ready"); try { Start-Sleep -Seconds 60 } finally { $f.Dispose() }';
+const holder = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', lockCode], { windowsHide: true, env: { ...process.env, MOTU_LOCK_FILE: locked, MOTU_LOCK_READY: ready }, stdio: 'ignore' });
+try {
+  for (let i = 0; i < 100; i++) { if (await fs.stat(ready).catch(() => null)) break; await new Promise(resolve => setTimeout(resolve, 100)); }
+  assert.ok(await fs.stat(ready).catch(() => null), 'Could not lock fixture file');
+  await assert.rejects(install(), /Installer failed/);
+  assert.equal(await fs.readFile(first, 'utf8'), 'original file before blocked upgrade');
+} finally { holder.kill(); await new Promise(resolve => holder.once('close', resolve)); }
 await install();
 assert.equal(await fs.readFile(path.join(directory, 'data', 'preserve.json'), 'utf8'), '{"preserved":true}');
 assert.equal(await fs.readFile(path.join(directory, 'preserve.xapk'), 'utf8'), 'fixture export');
-console.log('NSIS first install and repeat upgrade passed: Chinese/space path, preserved data and exported file; TESTMODE creates no shortcuts or registry entries.');
+console.log('NSIS first install, locked-file preflight and repeat upgrade passed: Chinese/space path, preserved data and exported file; TESTMODE creates no shortcuts or registry entries.');
