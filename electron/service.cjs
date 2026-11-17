@@ -28,6 +28,8 @@ class Service {
     this.adb = new Adb({ resources, customPath: this.settings.adbPath }); this.ios = new Ios({ resources }); this.preview = null; this.busy = false; this.reading = 0; this.detailsCache = new Map(); this.packageLabels = new Map();
     this.historyFile = path.join(dataDir, 'history.json');
     try { this.history = JSON.parse(fs.readFileSync(this.historyFile, 'utf8')).slice(0, 50); } catch { this.history = []; }
+    this.libraryFile = path.join(dataDir, 'package-library.json');
+    try { const rows = JSON.parse(fs.readFileSync(this.libraryFile, 'utf8')); this.library = Array.isArray(rows) ? rows.filter(v => v && typeof v.id === 'string' && typeof v.source === 'string' && path.isAbsolute(v.source)).slice(0, 200) : []; } catch { this.library = []; }
   }
   async saveSettings(patch) {
     if (this.busy && Object.keys(patch).some(key => !['theme', 'checkForUpdates'].includes(key))) throw new DeviceError('任务进行中，请在任务结束后修改设置。');
@@ -216,6 +218,43 @@ class Service {
     const { apks, obbs, manifest, variants, tempDir, sourceStat, ...publicInfo } = this.preview;
     return publicInfo;
     } finally { this.reading--; }
+  }
+  async libraryList() {
+    return Promise.all(this.library.map(async item => ({ ...item, missing: !(await fsp.stat(item.source).then(s => s.isFile()).catch(() => false)) })));
+  }
+  async saveLibrary(rows) {
+    const temporary = this.libraryFile + '.' + cryptoToken() + '.tmp';
+    try { await fsp.writeFile(temporary, JSON.stringify(rows, null, 2)); await fsp.rename(temporary, this.libraryFile); this.library = rows; }
+    finally { await fsp.rm(temporary, { force: true }).catch(() => {}); }
+  }
+  async addLibraryPackage(file) {
+    if (typeof file !== 'string' || !path.isAbsolute(file)) throw new DeviceError('请选择有效的本地安装包。');
+    const source = path.resolve(file);
+    const preview = await this.inspect(source);
+    const same = item => process.platform === 'win32' ? item.source.toLowerCase() === source.toLowerCase() : item.source === source;
+    const old = this.library.find(same);
+    const entry = { id: old?.id || cryptoToken(), source, label: preview.label || '', packageName: preview.packageName, versionName: preview.versionName || '', type: preview.type, size: preview.size };
+    const rows = old ? this.library.map(item => same(item) ? entry : item) : [...this.library, entry];
+    if (rows.length > 200) throw new DeviceError('安装包列表已达到 200 个，请先移除不需要的项目。');
+    await this.saveLibrary(rows);
+    return { preview, items: await this.libraryList(), selectedId: entry.id };
+  }
+  async selectLibraryPackage(id) {
+    const item = this.library.find(value => value.id === id);
+    if (!item) throw new DeviceError('安装包不在列表中，请重新添加。');
+    try { await fsp.access(item.source, fs.constants.R_OK); } catch { throw new DeviceError('安装包已移动、删除或无法读取，请重新添加。', item.source); }
+    return this.addLibraryPackage(item.source);
+  }
+  async removeLibraryPackage(id) {
+    if (this.busy || this.reading) throw new DeviceError('任务进行中，请稍后移除。');
+    const item = this.library.find(value => value.id === id);
+    if (!item) throw new DeviceError('安装包不在列表中。');
+    await this.saveLibrary(this.library.filter(value => value.id !== id));
+    if (this.preview?.source === item.source) {
+      if (this.preview.tempDir) await fsp.rm(this.preview.tempDir, { recursive: true, force: true });
+      this.preview = null;
+    }
+    return this.libraryList();
   }
   async install({ serial, token }) {
     const pack = this.preview;

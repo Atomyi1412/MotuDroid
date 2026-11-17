@@ -19,6 +19,8 @@ import { DeviceToolbar, type Device, type DeviceInfo } from './DeviceToolbar';
 type InstalledApp = { packageName: string; versionCode: string; installer: string; googlePlay: boolean; label?: string; icon?: string };
 type Detail = InstalledApp & { versionName: string; splitCount: number; suggestedType: string; paths: string[]; platform?: string; size?: number; minOS?: string; appType?: string; system?: boolean };
 type Preview = { token: string; source: string; size: number; packageName: string; label: string; icon: string; versionName: string; versionCode: string; minSdk: number; type: string; apkCount: number; obbCount: number; abis: string[]; platform?: string; minOS?: string; signature?: string; variantCount?: number; importNote?: string };
+type LibraryItem = { id: string; source: string; label: string; packageName: string; versionName: string; type: string; size: number; missing: boolean };
+type LibraryResult = { items: LibraryItem[]; selectedId: string; preview: Preview };
 type Config = { exportDir: string; adbPath: string; resolvedAdb: string; platform: string; theme: Theme; iosToolAvailable?: boolean; iosStatus?: string; checkForUpdates: boolean; skippedVersion: string };
 declare global { interface Window { dock: { call: (name: string, args?: unknown) => Promise<{ ok: boolean; data: unknown; error?: { message: string; detail: string; task?: Task } }>; filePath: (file: File) => string; onProgress: (callback: (task: Task) => void) => () => void; onUpdate: (callback: (state: UpdateState) => void) => () => void } } }
 async function call<T>(name: string, args?: unknown): Promise<T> { const result = await window.dock.call(name, args); if (!result.ok) throw Object.assign(new Error(result.error?.message || '操作失败'), { detail: result.error?.detail, task: result.error?.task }); return result.data as T; }
@@ -73,6 +75,7 @@ function App() {
   const [listLoading, setListLoading] = useState(false), [detailLoading, setDetailLoading] = useState(false), [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false), [task, setTask] = useState<Task | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null), [dragging, setDragging] = useState(false), [inspecting, setInspecting] = useState(false);
+  const [library, setLibrary] = useState<LibraryItem[]>([]), [packageId, setPackageId] = useState('');
   const [connectOpen, setConnectOpen] = useState(false), [address, setAddress] = useState('127.0.0.1:5555'), [connecting, setConnecting] = useState(false);
   const busyRef = useRef(false), listGeneration = useRef(0), detailGeneration = useRef(0);
   const current = devices.find(v => v.serial === serial), ready = current?.state === 'device';
@@ -95,7 +98,7 @@ function App() {
   }
   useEffect(() => {
     if (!window.dock) { fail(new Error('请从 MotuDroid 桌面应用打开此界面。')); return; }
-    refreshDevices(); call<Config>('settings').then(value => { setConfig(value); setTheme(value.theme || 'light'); }).catch(fail); loadHistory().catch(fail);
+    refreshDevices(); call<Config>('settings').then(value => { setConfig(value); setTheme(value.theme || 'light'); }).catch(fail); loadHistory().catch(fail); call<LibraryItem[]>('library-list').then(setLibrary).catch(fail);
     const off = window.dock.onProgress(next => { showTask(next); if (next.state !== 'running') loadHistory().catch(fail); });
     const offUpdate = window.dock.onUpdate(setUpdate);
     void call<UpdateState>('update-state').then(setUpdate).catch(fail);
@@ -144,9 +147,27 @@ function App() {
     catch (error) { fail(error); throw error; }
     finally { setBusy(false); busyRef.current = false; }
   }
-  async function inspect(file?: string) {
+  async function inspect(files?: string[]) {
     if (busy || inspecting) return;
-    try { const chosen = file || await call<string | null>('pick-package'); if (!chosen) return; setPreview(null); setInspecting(true); setTask(null); setPreview(await call<Preview>('inspect', { file: chosen })); }
+    try {
+      const chosen = files || await call<string[]>('pick-package'); if (!chosen?.length) return;
+      setInspecting(true); setTask(null);
+      for (const file of chosen) {
+        try { const result = await call<LibraryResult>('library-add', { file }); setPreview(result.preview); setLibrary(result.items); setPackageId(result.selectedId); }
+        catch (e) { setPreview(null); setPackageId(''); fail(e); }
+      }
+    } catch (e) { fail(e); } finally { setInspecting(false); }
+  }
+  async function selectPackage(id: string) {
+    if (busy || inspecting) return;
+    setInspecting(true); setPreview(null); setPackageId(''); setTask(null);
+    try { const result = await call<LibraryResult>('library-select', { id }); setPreview(result.preview); setLibrary(result.items); setPackageId(result.selectedId); }
+    catch (e) { setLibrary(await call<LibraryItem[]>('library-list')); fail(e); } finally { setInspecting(false); }
+  }
+  async function removePackage(id: string) {
+    if (busy || inspecting) return;
+    setInspecting(true);
+    try { setLibrary(await call<LibraryItem[]>('library-remove', { id })); if (id === packageId) { setPreview(null); setPackageId(''); } }
     catch (e) { fail(e); } finally { setInspecting(false); }
   }
   async function changeTheme(value: Theme) {
@@ -245,8 +266,9 @@ function App() {
 
           {page === 'install' && <section className="panel install-panel">
             <div className="section-heading install-heading"><div className="install-heading-title"><h2><FileArchive size={18} />本地安装包</h2><span className="pill gray">{preview?.type || '安卓 / iOS'}</span></div>{preview && <div className="install-target"><div><strong>安装到 {current?.model || '所选设备'}</strong><small title={serial}>{!ready ? '请先连接并选择可用设备' : !compatible ? preview.platform === 'ios' ? '请切换到 iPhone / iPad' : '请切换到安卓设备' : serial}</small></div><button className="button primary" disabled={!ready || !compatible || locked} onClick={() => perform(() => call<Task>('install', { serial, token: preview.token }))}>{busy ? <Loader2 size={18} className="spin" /> : <ArrowDownToLine size={18} />}安装到设备</button></div>}</div>
-            <div className={`drop-zone ${dragging ? 'dragging' : ''} ${preview ? 'has-preview' : ''}`} onDragOver={e => { e.preventDefault(); if (!locked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); const file = e.dataTransfer.files[0]; if (file && !locked) void inspect(window.dock.filePath(file)); }}>
-              {inspecting ? <div className="loading"><Loader2 className="spin" size={30} /><h3>正在解析安装包</h3><p>检查安装包信息与文件结构…</p></div> : preview ? <div className="install-package-summary"><AppIcon app={preview} large /><div><h2>{preview.label || preview.packageName}</h2><p className="selected-file" title={preview.source}>{fileName(preview.source)}</p><button className="text-button" disabled={locked} onClick={() => inspect()}>更换安装包</button></div></div> : <><span className="upload-icon"><Upload size={34} strokeWidth={1.4} /></span><h2>拖入安装包</h2><p>APK · XAPK · APKS · APKM · IPA</p><button className="button primary" disabled={locked} onClick={() => inspect()}><FolderOpen size={17} />选择安装包</button><small>文件仅在本地读取</small></>}
+            {library.length > 0 && <div className="library"><div className="library-header"><div><strong>安装包列表</strong><span>{library.length} 个 · 点击选择</span></div><button className="button secondary small" disabled={locked} onClick={() => inspect()}><FolderOpen size={16} />添加安装包</button></div><div className="library-list">{library.map(item => <div className={`library-row ${packageId === item.id ? 'active' : ''}`} key={item.id}><button className="library-select" disabled={locked} onClick={() => selectPackage(item.id)} title={item.source}><FileArchive size={19} /><span><strong>{item.label || fileName(item.source)}</strong><small>{fileName(item.source)} · {item.versionName || item.type} {item.missing ? ' · 文件不存在' : ''}</small></span>{packageId === item.id && <Check size={17} />}</button><button className="icon-button library-remove" disabled={locked} onClick={() => removePackage(item.id)} title="从列表移除" aria-label={`移除 ${item.label || fileName(item.source)}`}><X size={17} /></button></div>)}</div><p className="library-note">移除仅从列表删除记录，不会删除原文件。</p></div>}
+            <div className={`drop-zone ${dragging ? 'dragging' : ''} ${preview ? 'has-preview' : ''}`} onDragOver={e => { e.preventDefault(); if (!locked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); const files = Array.from(e.dataTransfer.files).map(file => window.dock.filePath(file)).filter(Boolean); if (files.length && !locked) void inspect(files); }}>
+              {inspecting ? <div className="loading"><Loader2 className="spin" size={30} /><h3>正在解析安装包</h3><p>检查安装包信息与文件结构…</p></div> : preview ? <div className="install-package-summary"><AppIcon app={preview} large /><div><h2>{preview.label || preview.packageName}</h2><p className="selected-file" title={preview.source}>{fileName(preview.source)}</p><button className="text-button" disabled={locked} onClick={() => inspect()}>添加安装包</button></div></div> : <><span className="upload-icon"><Upload size={34} strokeWidth={1.4} /></span><h2>{library.length ? '选择列表中的安装包' : '拖入安装包'}</h2><p>APK · XAPK · APKS · APKM · IPA</p><button className="button primary" disabled={locked} onClick={() => inspect()}><FolderOpen size={17} />添加安装包</button><small>支持一次选择多个文件</small></>}
             </div>{preview && <><dl className="package-facts"><div className="wide"><dt>{preview.platform === 'ios' ? 'Bundle ID' : '应用包名'}</dt><dd>{preview.packageName}</dd></div><div><dt>应用版本</dt><dd>{preview.versionName || '未知'}</dd></div><div><dt>文件大小</dt><dd>{bytes(preview.size)}</dd></div>{preview.platform === 'ios' ? <><div><dt>构建号</dt><dd>{preview.versionCode || '未知'}</dd></div><div><dt>最低系统</dt><dd>{preview.minOS ? `iOS ${preview.minOS}` : '未提供'}</dd></div><div className="wide"><dt>签名信息</dt><dd>{preview.signature}</dd></div></> : <><div><dt>安装文件</dt><dd>{preview.apkCount} 个 APK</dd></div><div><dt>资源文件</dt><dd>{preview.obbCount} 个 OBB</dd></div></>}</dl>{preview.importNote && <div className="card-note"><Info size={14} /><p>{preview.variantCount} 个变体 · {preview.importNote}</p></div>}{preview.platform === 'ios' && <div className="card-note"><Info size={14} /><p>IPA 需签名有效、描述文件未过期且授权目标设备。MotuDroid 保留原始签名，安装权限由 iOS 校验。</p></div>}</>}
           </section>}
 
@@ -258,7 +280,7 @@ function App() {
 
     <footer className="statusbar"><span><i className={ready ? 'online' : ''} />{busy ? '任务进行中' : ready ? '设备就绪' : deviceState}</span><span className="status-device">{current ? `${current.model} · ${serial}` : '连接安卓设备或 iPhone / iPad 开始使用'}</span><span className="statusbar-spacer" /><span><ShieldCheck size={13} />仅本地处理</span><span>{connected} 台设备在线</span></footer>
 
-    {settingsDialog === 'cleanup' ? <CleanupDialog onClose={() => setSettingsDialog(null)} onInfo={() => call('cleanup-info')} onClear={async options => { const result = await call<{ tempBytes: number; historyCount: number; previewCleared: boolean }>('clear-data', options); if (result.previewCleared) { setPreview(null); setDetail(null); setSelected(''); } setTask(null); await loadHistory(); return result; }} /> : settingsDialog === 'diagnostics' ? <DiagnosticsDialog onClose={() => setSettingsDialog(null)} onExport={exportDiagnostics} onReveal={file => call('reveal', { file })} /> : settingsDialog && <SettingsDialog key={settingsDialog} kind={settingsDialog} config={config} onClose={() => setSettingsDialog(null)} onSave={async patch => { setConfig(await call<Config>('save-settings', patch)); }} onBrowse={kind => call<string | null>(kind === 'dir' ? 'pick-directory' : 'pick-adb')} />}
+    {settingsDialog === 'cleanup' ? <CleanupDialog onClose={() => setSettingsDialog(null)} onInfo={() => call('cleanup-info')} onClear={async options => { const result = await call<{ tempBytes: number; historyCount: number; previewCleared: boolean }>('clear-data', options); if (result.previewCleared) { setPreview(null); setPackageId(''); setDetail(null); setSelected(''); } setTask(null); await loadHistory(); return result; }} /> : settingsDialog === 'diagnostics' ? <DiagnosticsDialog onClose={() => setSettingsDialog(null)} onExport={exportDiagnostics} onReveal={file => call('reveal', { file })} /> : settingsDialog && <SettingsDialog key={settingsDialog} kind={settingsDialog} config={config} onClose={() => setSettingsDialog(null)} onSave={async patch => { setConfig(await call<Config>('save-settings', patch)); }} onBrowse={kind => call<string | null>(kind === 'dir' ? 'pick-directory' : 'pick-adb')} />}
     {actionTarget && <AppActionDialog target={actionTarget} busy={busy} error={actionError} onClose={() => setActionTarget(null)} onConfirm={() => { void runAppAction(actionTarget, true); }} />}
     {connectOpen && <Dialog title="手动连接设备" busy={connecting} onClose={() => setConnectOpen(false)} footer={<><button className="button secondary" disabled={connecting} onClick={() => setConnectOpen(false)}>取消</button><button className="button primary" form="connection-form" disabled={connecting || !address.trim()}>{connecting ? <Loader2 className="spin" size={17} /> : <Cable size={17} />}{connecting ? '正在连接…' : '连接设备'}</button></>}>
       <p className="dialog-intro">已检测到的设备无需操作。仅在模拟器未出现时，输入地址与端口手动连接。</p>

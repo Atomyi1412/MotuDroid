@@ -20,7 +20,7 @@ if (!process.versions.electron) {
     const preload = path.join(work, 'preload.cjs');
     await fs.writeFile(preload, `const { contextBridge, ipcRenderer } = require('electron'); contextBridge.exposeInMainWorld('dock', { call: (name,args) => ipcRenderer.invoke('fixture-call',name,args), filePath: () => '', onProgress: () => () => {}, onUpdate: () => () => {} });`);
     const serial = 'fixture-device', packageName = 'com.example.fixture', calls = [];
-    let ios = false, removed = false, nextActionFails = false;
+    let ios = false, removed = false, nextActionFails = false, packageItems = [];
     const config = { theme: 'light', platform: process.platform, exportDir: work, adbPath: '', resolvedAdb: 'adb', checkForUpdates: false, skippedVersion: '' };
     const detail = () => ({ packageName, label: '示例应用 <QA>', versionName: '1.2', versionCode: '42', splitCount: 2, paths: ['/data/app/base.apk', '/data/app/config.apk'], suggestedType: 'XAPK', appType: 'User' });
     ipcMain.handle('fixture-call', (_event, name, args) => {
@@ -39,7 +39,10 @@ if (!process.versions.electron) {
           data = { id: 'test', kind: 'app-action', state: 'success', message: '操作已完成', label: packageName, serial }; break;
         case 'export-diagnostics': data = { id: 'diagnostics', kind: 'diagnostics', state: 'success', message: '已保存', file: path.join(work, 'diagnostics.zip') }; break;
         case 'update-state': data = { phase: 'idle' }; break;
-        case 'pick-package': data = path.join(work, 'fixture.apks'); break;
+        case 'library-list': data = packageItems; break;
+        case 'pick-package': data = [path.join(work, 'fixture.apks')]; break;
+        case 'library-add': { const entry = { id: 'fixture', source: args.file, label: '示例应用', type: 'APKS', versionName: '1.2', packageName, size: 1000 }; packageItems = [entry]; data = { selectedId: entry.id, items: packageItems, preview: { ...detail(), token: 'preview', source: args.file, platform: 'android', type: 'APKS', size: 1000, apkCount: 8, obbCount: 0, variantCount: 2, importNote: '安装时按设备选择一个变体' } }; break; }
+        case 'library-remove': packageItems = packageItems.filter(item => item.id !== args.id); data = packageItems; break;
         case 'inspect': data = { ...detail(), token: 'preview', source: 'fixture.apks', platform: 'android', type: 'APKS', size: 1000, apkCount: 8, obbCount: 0, variantCount: 2, importNote: '安装时按设备选择一个变体' }; break;
         default: data = null;
       }
@@ -81,6 +84,9 @@ if (!process.versions.electron) {
     await click('选择保存位置'); await until("document.querySelector('.diagnostic-result') !== null"); await click('关闭');
     await click('打开安装包'); await until("document.querySelector('.install-package-summary') !== null");
     assert.ok((await js("document.querySelector('.install-panel').textContent")).includes('2 个变体')); await shot('apks-preview');
+    assert.equal(await js("document.querySelectorAll('.library-row').length"), 1);
+    await js("document.querySelector('.library-remove').click()"); await until("document.querySelector('.library-row') === null");
+    assert.equal(await js("document.querySelector('.install-package-summary')"), null);
     await click('应用详情'); await click('卸载'); await click('确认卸载'); await until("document.querySelector('.app-row') === null");
     removed = false; ios = true; await aria('刷新设备列表');
     await until("document.querySelector('.device-toolbar').dataset.platform === 'ios'");

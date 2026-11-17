@@ -76,6 +76,10 @@ function register() {
   handle('clear-data', guard(options => service.clearData(options)));
   handle('export', guard(args => service.exportApp(args)));
   handle('inspect', guard(({ file }) => service.inspect(file)));
+  handle('library-list', () => service.libraryList());
+  handle('library-add', guard(({ file }) => service.addLibraryPackage(file)));
+  handle('library-select', guard(({ id }) => service.selectLibraryPackage(id)));
+  handle('library-remove', guard(({ id }) => service.removeLibraryPackage(id)));
   handle('install', guard(args => service.install(args)));
   handle('app-action', guard(args => service.appAction(args)));
   handle('export-diagnostics', guard(async ({ serial = '' } = {}) => {
@@ -95,7 +99,7 @@ function register() {
   handle('update-download', () => updater.download());
   handle('update-notes', async () => { await shell.openExternal(await updater.openNotes()); });
   handle('update-install', async () => { const result = await updater.install(); if (result.phase === 'handoff' && process.platform === 'win32') setTimeout(() => app.quit(), 350); return result; });
-  handle('pick-package', async () => { const result = await dialog.showOpenDialog(window, { title: '选择安装包', properties: ['openFile'], filters: [{ name: '应用安装包', extensions: ['apk', 'xapk', 'apks', 'apkm', 'ipa'] }] }); return result.canceled ? null : result.filePaths[0]; });
+  handle('pick-package', async () => { const result = await dialog.showOpenDialog(window, { title: '选择安装包', properties: ['openFile', 'multiSelections'], filters: [{ name: '应用安装包', extensions: ['apk', 'xapk', 'apks', 'apkm', 'ipa'] }] }); return result.canceled ? [] : result.filePaths; });
   handle('pick-directory', async () => { const result = await dialog.showOpenDialog(window, { title: '选择导出目录', defaultPath: service.settings.exportDir, properties: ['openDirectory', 'createDirectory'] }); return result.canceled ? null : result.filePaths[0]; });
   handle('pick-adb', async () => { const result = await dialog.showOpenDialog(window, { title: '选择 ADB 可执行文件', properties: ['openFile'], ...(process.platform === 'win32' ? { filters: [{ name: 'ADB', extensions: ['exe'] }] } : {}) }); return result.canceled ? null : result.filePaths[0]; });
   handle('reveal', async ({ file }) => {
