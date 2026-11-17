@@ -42,10 +42,10 @@ if (!process.versions.electron) {
           break;
         case 'settings': data = config; break;
         case 'save-settings': Object.assign(config, args); data = config; break;
-        case 'history': case 'packages': data = []; break;
+        case 'history': case 'packages': case 'library-list': data = []; break;
         case 'update-state': data = { phase: 'idle' }; break;
-        case 'pick-package': data = path.join(work, 'fixture.apk'); break;
-        case 'inspect': data = await new Promise(resolve => { finishInspection = resolve; }); break;
+        case 'pick-package': data = [path.join(work, 'fixture.apk')]; break;
+        case 'library-add': data = await new Promise(resolve => { finishInspection = preview => resolve({ selectedId: 'fixture', items: [{ id: 'fixture', source: args.file, label: 'Fixture', type: 'APK' }], preview }); }); break;
         default: throw new Error('Unexpected IPC: ' + name);
       }
       return { ok: true, data };
@@ -141,7 +141,7 @@ if (!process.versions.electron) {
     assert.ok(!await js("document.querySelector('button[aria-label=\"手动连接设备\"]').disabled"));
     await fits(); await shot('empty-toolbar');
     assert.equal(errors.length, 0, errors.join('\n'));
-    assert.ok(calls.every(call => ['devices', 'device-info', 'settings', 'save-settings', 'history', 'packages', 'update-state', 'pick-package', 'inspect'].includes(call.name)));
+    assert.ok(calls.every(call => ['devices', 'device-info', 'settings', 'save-settings', 'history', 'packages', 'library-list', 'library-add', 'update-state', 'pick-package'].includes(call.name)));
     console.log('Device toolbar UI passed: exact device switching, full IDs, details dismissal/focus, three themes, USB/network/emulator, authorization/offline/empty states, stale data, task locking and compact layout with feedback.');
     window.destroy(); app.exit(0);
   }).catch(error => { console.error(error); window?.destroy(); app.exit(1); });
